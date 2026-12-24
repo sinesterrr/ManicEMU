@@ -1,0 +1,40 @@
+{
+  "name": "Manic EMU (sinesterrr fork)",
+  "identifier": "com.sinesterrr.manicemu.source",
+  "subtitle": "All-in-one retro game emulator + forced iPhone rumble",
+  "description": "Personal fork of Manic EMU (github.com/Manic-EMU/ManicEMU) with a Force iPhone rumble option for controllers that report haptics but have no vibration motors (e.g. GameSir X5 Lite). No games, BIOS or system files are included; use it only with your own legally obtained backups.",
+  "sourceURL": "https://raw.githubusercontent.com/sinesterrr/ManicEMU/sidestore/apps.json",
+  "iconURL": "https://raw.githubusercontent.com/sinesterrr/ManicEMU/main/ManicEmu/ManicEmu/Resources/Assets.xcassets/AppIcon.appiconset/1024.png",
+  "website": "https://github.com/sinesterrr/ManicEMU",
+  "tintColor": "#EFB15A",
+  "apps": [
+    {
+      "name": "Manic EMU",
+      "bundleIdentifier": "com.aoshuang.manicemu",
+      "developerName": "sinesterrr (fork of Manic EMU)",
+      "subtitle": "All-in-one retro game emulator",
+      "localizedDescription": "Personal fork of Manic EMU by sinesterrr with the Force iPhone rumble option: game rumble plays on the iPhone's Taptic Engine instead of a controller that reports haptics but has no vibration motors (e.g. GameSir X5 Lite).\n\nBased on upstream Manic EMU v2.1.0.\n\nNo games, BIOS or system files are included or downloaded. Use it only with legally obtained backups of games you own. Fork of github.com/Manic-EMU/ManicEMU (AGPL-3.0).",
+      "iconURL": "https://raw.githubusercontent.com/sinesterrr/ManicEMU/main/ManicEmu/ManicEmu/Resources/Assets.xcassets/AppIcon.appiconset/1024.png",
+      "tintColor": "#EFB15A",
+      "category": "games",
+      "versions": [],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.developer.kernel.extended-virtual-addressing",
+          "com.apple.developer.kernel.increased-memory-limit",
+          "com.apple.developer.sustained-execution",
+          "get-task-allow"
+        ],
+        "privacy": {
+          "NSBluetoothAlwaysUsageDescription": "Manic EMU requires the use of Bluetooth functionality to enable communication features for certain games.",
+          "NSCameraUsageDescription": "Camera access required to capture photos for custom game covers in Manic EMU",
+          "NSLocalNetworkUsageDescription": "Manic EMU uses your local network to connect your iPhone, iPad and Apple TV, reach network shares, and find other players for online games.",
+          "NSMicrophoneUsageDescription": "Microphone access required for full Nintendo DS game functionality in Manic EMU",
+          "NSPhotoLibraryAddUsageDescription": "Manic EMU requires photo library access to save game screenshots and create custom game covers",
+          "NSPhotoLibraryUsageDescription": "Manic EMU requires photo library access to save screenshots and select images for game covers"
+        }
+      }
+    }
+  ],
+  "news": []
+}
