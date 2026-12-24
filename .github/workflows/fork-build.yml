@@ -84,7 +84,6 @@ jobs:
             -project ManicEmu/ManicEmu.xcodeproj \
             -scheme ManicEmuSideload \
             -configuration SideloadRelease \
-            -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -archivePath "$PWD/build/ManicEmu.xcarchive" \
             -derivedDataPath "$PWD/build/DerivedData" \
