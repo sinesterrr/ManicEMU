@@ -1,0 +1,57 @@
+name: Fork Build Retry
+
+# Retries a Fork Build ManicEMU run that failed/cancelled with zero executed steps
+# (GitHub macOS runner queue capacity).  Real build failures are never retried.
+
+on:
+  workflow_run:
+    workflows: ["Fork Build ManicEMU"]
+    types: [completed]
+
+concurrency:
+  group: fork-build-retry
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Retry if the job never acquired a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          jobs="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100")"
+          steps="$(jq '[.jobs[].steps | length] | add // 0' <<<"$jobs")"
+          if [ "$steps" -ne 0 ]; then
+            echo "Not retrying run $RUN_ID: it started and ran $steps step(s)."
+            exit 0
+          fi
+          main_sha="$(gh api "repos/$REPO/commits/main" --jq .sha)"
+          compare="$(gh api "repos/$REPO/compare/$SHA...$main_sha" --jq .status)"
+          if [ "$compare" != "identical" ] && [ "$compare" != "ahead" ]; then
+            echo "Not retrying run $RUN_ID: $SHA is not main and not an ancestor of main ($main_sha, compare=$compare)."
+            exit 0
+          fi
+          active="$(gh api "repos/$REPO/actions/runs?head_sha=$main_sha&per_page=100" \
+            --jq '[.workflow_runs[] | select(.name == "Fork Build ManicEMU" and .status != "completed")] | length')"
+          if [ "$active" -ne 0 ]; then
+            echo "Not retrying run $RUN_ID: $active Fork Build ManicEMU run(s) already active for main $main_sha."
+            exit 0
+          fi
+          attempts="$(gh api "repos/$REPO/actions/runs?head_sha=$main_sha&per_page=100" \
+            --jq '[.workflow_runs[] | select(.name == "Fork Build ManicEMU")] | length')"
+          if [ "$attempts" -ge 8 ]; then
+            echo "Not retrying run $RUN_ID: $attempts Fork Build ManicEMU runs already for main $main_sha."
+            exit 0
+          fi
+          echo "Run $RUN_ID did not start (runner capacity). Dispatching a retry for main $main_sha ($attempts run(s) so far)."
+          gh workflow run fork-build.yml --repo "$REPO" --ref main

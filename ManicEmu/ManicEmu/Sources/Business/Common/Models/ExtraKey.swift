@@ -19,6 +19,7 @@ enum ExtraKey: String {
     case achievementsHardcore
     case saveStateCore
     case rumble
+    case forcePhoneRumble
     case gameSortType
     case gameSortOrder
     case achievementsProgress

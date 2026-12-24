@@ -103,6 +103,7 @@
 		00000000000051A10000006C /* HomeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5DE1F6B256BDD250099425B /* HomeViewController.swift */; };
 		00000000000051A10000006D /* StringExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A519A389256FCA50008AD6CE /* StringExtensions.swift */; };
 		00000000000051A10000006E /* ShadowLabel.m in Sources */ = {isa = PBXBuildFile; fileRef = 57D7CFC12EAA1B5E00F41540 /* ShadowLabel.m */; };
+		63D189E062D49F0025B30596 /* ManicRumbleFallback.m in Sources */ = {isa = PBXBuildFile; fileRef = 0343E403305CB988329A22AE /* ManicRumbleFallback.m */; };
 		00000000000051A10000006F /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = A58C3F4A248E3DB50099E068 /* Constants.swift */; };
 		00000000000051A100000070 /* SteamGridDBKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5721F1B63027312B00CAC638 /* SteamGridDBKit.swift */; };
 		00000000000051A100000071 /* ControllerSkinExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57CC354B2DBF216200DF7418 /* ControllerSkinExtensions.swift */; };
@@ -1061,6 +1062,7 @@
 		579093D8303C7D9100A53656 /* HomeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5DE1F6B256BDD250099425B /* HomeViewController.swift */; };
 		579093D9303C7D9100A53656 /* StringExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A519A389256FCA50008AD6CE /* StringExtensions.swift */; };
 		579093DA303C7D9100A53656 /* ShadowLabel.m in Sources */ = {isa = PBXBuildFile; fileRef = 57D7CFC12EAA1B5E00F41540 /* ShadowLabel.m */; };
+		E46DB06A4F5111930C244F04 /* ManicRumbleFallback.m in Sources */ = {isa = PBXBuildFile; fileRef = 0343E403305CB988329A22AE /* ManicRumbleFallback.m */; };
 		579093DB303C7D9100A53656 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = A58C3F4A248E3DB50099E068 /* Constants.swift */; };
 		579093DC303C7D9100A53656 /* SteamGridDBKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5721F1B63027312B00CAC638 /* SteamGridDBKit.swift */; };
 		579093DD303C7D9100A53656 /* ControllerSkinExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57CC354B2DBF216200DF7418 /* ControllerSkinExtensions.swift */; };
@@ -1738,6 +1740,7 @@
 		57CDCDC22FD5CBD3005BA4C8 /* HomeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5DE1F6B256BDD250099425B /* HomeViewController.swift */; };
 		57CDCDC32FD5CBD3005BA4C8 /* StringExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A519A389256FCA50008AD6CE /* StringExtensions.swift */; };
 		57CDCDC42FD5CBD3005BA4C8 /* ShadowLabel.m in Sources */ = {isa = PBXBuildFile; fileRef = 57D7CFC12EAA1B5E00F41540 /* ShadowLabel.m */; };
+		42B8F21E80ED18CFAE9239E1 /* ManicRumbleFallback.m in Sources */ = {isa = PBXBuildFile; fileRef = 0343E403305CB988329A22AE /* ManicRumbleFallback.m */; };
 		57CDCDC52FD5CBD3005BA4C8 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = A58C3F4A248E3DB50099E068 /* Constants.swift */; };
 		57CDCDC62FD5CBD3005BA4C8 /* ControllerSkinExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57CC354B2DBF216200DF7418 /* ControllerSkinExtensions.swift */; };
 		57CDCDC92FD5CBD3005BA4C8 /* PSP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57BFBE8F2DD435C700AABF98 /* PSP.swift */; };
@@ -2055,6 +2058,7 @@
 		57D7CF862EA88AC100F41540 /* TriggerButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D7CF842EA88ABA00F41540 /* TriggerButton.swift */; };
 		57D7CF952EA8E7EE00F41540 /* TriggerProView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D7CF932EA8E7E100F41540 /* TriggerProView.swift */; };
 		57D7CFC22EAA1B5E00F41540 /* ShadowLabel.m in Sources */ = {isa = PBXBuildFile; fileRef = 57D7CFC12EAA1B5E00F41540 /* ShadowLabel.m */; };
+		0EEDAD458B79533FE7891D77 /* ManicRumbleFallback.m in Sources */ = {isa = PBXBuildFile; fileRef = 0343E403305CB988329A22AE /* ManicRumbleFallback.m */; };
 		57D941BA302ABE7700C06208 /* LandscapeFilterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D941B6302ABE6E00C06208 /* LandscapeFilterView.swift */; };
 		57D941BB302ABE7700C06208 /* LandscapeFilterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D941B6302ABE6E00C06208 /* LandscapeFilterView.swift */; };
 		57D941EE302B425C00C06208 /* ESRP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D941ED302B425A00C06208 /* ESRP.swift */; };
@@ -2370,6 +2374,7 @@
 		97FF07A978DE9B738FC7E3C2 /* CheersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57E48D922D8D7395008000A3 /* CheersView.swift */; };
 		98FF12DFC43D143E87923197 /* GameTypeExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 577005A62D3E4CDF00762E8F /* GameTypeExtensions.swift */; };
 		990CB900405CC8AEF58B310E /* ShadowLabel.m in Sources */ = {isa = PBXBuildFile; fileRef = 57D7CFC12EAA1B5E00F41540 /* ShadowLabel.m */; };
+		9A9E978D0DDC1D2E2348DB16 /* ManicRumbleFallback.m in Sources */ = {isa = PBXBuildFile; fileRef = 0343E403305CB988329A22AE /* ManicRumbleFallback.m */; };
 		99325C28E26490468AB2104F /* SymbianDeviceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57BA2DA43035935F0039E284 /* SymbianDeviceView.swift */; };
 		993B635D0BB83DEE3DDA7BE7 /* LeaderboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5771C2092E6569B60062EDE0 /* LeaderboardView.swift */; };
 		99ACFAD7B91B0372F78290B9 /* Bimap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D942CB302F1EBB00C06208 /* Bimap.swift */; };
@@ -2851,6 +2856,7 @@
 		E569108030C2FD5100B58659 /* HomeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5DE1F6B256BDD250099425B /* HomeViewController.swift */; };
 		E569108130C2FD5100B58659 /* StringExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A519A389256FCA50008AD6CE /* StringExtensions.swift */; };
 		E569108230C2FD5100B58659 /* ShadowLabel.m in Sources */ = {isa = PBXBuildFile; fileRef = 57D7CFC12EAA1B5E00F41540 /* ShadowLabel.m */; };
+		43080D3CB41650EFFF2E13C5 /* ManicRumbleFallback.m in Sources */ = {isa = PBXBuildFile; fileRef = 0343E403305CB988329A22AE /* ManicRumbleFallback.m */; };
 		E569108330C2FD5100B58659 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = A58C3F4A248E3DB50099E068 /* Constants.swift */; };
 		E569108430C2FD5100B58659 /* SteamGridDBKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5721F1B63027312B00CAC638 /* SteamGridDBKit.swift */; };
 		E569108530C2FD5100B58659 /* ControllerSkinExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57CC354B2DBF216200DF7418 /* ControllerSkinExtensions.swift */; };
@@ -3472,6 +3478,7 @@
 		E5BDFDAA30C14304001D9A50 /* HomeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5DE1F6B256BDD250099425B /* HomeViewController.swift */; };
 		E5BDFDAB30C14304001D9A50 /* StringExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A519A389256FCA50008AD6CE /* StringExtensions.swift */; };
 		E5BDFDAC30C14304001D9A50 /* ShadowLabel.m in Sources */ = {isa = PBXBuildFile; fileRef = 57D7CFC12EAA1B5E00F41540 /* ShadowLabel.m */; };
+		9C19182FC5AF5E53A485BA00 /* ManicRumbleFallback.m in Sources */ = {isa = PBXBuildFile; fileRef = 0343E403305CB988329A22AE /* ManicRumbleFallback.m */; };
 		E5BDFDAD30C14304001D9A50 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = A58C3F4A248E3DB50099E068 /* Constants.swift */; };
 		E5BDFDAE30C14304001D9A50 /* SteamGridDBKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5721F1B63027312B00CAC638 /* SteamGridDBKit.swift */; };
 		E5BDFDAF30C14304001D9A50 /* ControllerSkinExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57CC354B2DBF216200DF7418 /* ControllerSkinExtensions.swift */; };
@@ -9730,6 +9737,8 @@
 		F0C500000000000000000108 /* FocusSystem+UIViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FocusSystem+UIViewController.swift"; sourceTree = "<group>"; };
 		F1B654FDB8CB07AE0F8AFED6 /* TVStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVStorage.swift; sourceTree = "<group>"; };
 		F8D13DE6F7E2A39CBD821171 /* bismuth.libretro.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = bismuth.libretro.framework; path = ../Cores/bismuth.libretro.framework; sourceTree = SOURCE_ROOT; };
+		7E851655A8700C8948FA54BE /* ManicRumbleFallback.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ManicRumbleFallback.h; sourceTree = "<group>"; };
+		0343E403305CB988329A22AE /* ManicRumbleFallback.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ManicRumbleFallback.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -16411,6 +16420,8 @@
 				578E26872FD408BC00A2749A /* Exported.swift */,
 				57C79DD22FE3E65D003C737F /* Functions.swift */,
 				A58C3F4C248E43B30099E068 /* Bridging-Header.h */,
+				7E851655A8700C8948FA54BE /* ManicRumbleFallback.h */,
+				0343E403305CB988329A22AE /* ManicRumbleFallback.m */,
 			);
 			path = Base;
 			sourceTree = "<group>";
@@ -17709,6 +17720,7 @@
 				00000000000051A10000006C /* HomeViewController.swift in Sources */,
 				00000000000051A10000006D /* StringExtensions.swift in Sources */,
 				00000000000051A10000006E /* ShadowLabel.m in Sources */,
+				63D189E062D49F0025B30596 /* ManicRumbleFallback.m in Sources */,
 				00000000000051A10000006F /* Constants.swift in Sources */,
 				00000000000051A100000070 /* SteamGridDBKit.swift in Sources */,
 				00000000000051A100000071 /* ControllerSkinExtensions.swift in Sources */,
@@ -18173,6 +18185,7 @@
 				579093D8303C7D9100A53656 /* HomeViewController.swift in Sources */,
 				579093D9303C7D9100A53656 /* StringExtensions.swift in Sources */,
 				579093DA303C7D9100A53656 /* ShadowLabel.m in Sources */,
+				E46DB06A4F5111930C244F04 /* ManicRumbleFallback.m in Sources */,
 				579093DB303C7D9100A53656 /* Constants.swift in Sources */,
 				579093DC303C7D9100A53656 /* SteamGridDBKit.swift in Sources */,
 				579093DD303C7D9100A53656 /* ControllerSkinExtensions.swift in Sources */,
@@ -18631,6 +18644,7 @@
 				0A1F90AD86EB413CA42F77EE /* HomeViewController.swift in Sources */,
 				FC7B625FB10066D015F75EA3 /* StringExtensions.swift in Sources */,
 				990CB900405CC8AEF58B310E /* ShadowLabel.m in Sources */,
+				9A9E978D0DDC1D2E2348DB16 /* ManicRumbleFallback.m in Sources */,
 				AA6AA318F91D1D5189B77B36 /* Constants.swift in Sources */,
 				0B7655B74C1E3F3376595B70 /* SteamGridDBKit.swift in Sources */,
 				8AB5367F204BD101AE0D8138 /* ControllerSkinExtensions.swift in Sources */,
@@ -19097,6 +19111,7 @@
 				57CDCDC22FD5CBD3005BA4C8 /* HomeViewController.swift in Sources */,
 				57CDCDC32FD5CBD3005BA4C8 /* StringExtensions.swift in Sources */,
 				57CDCDC42FD5CBD3005BA4C8 /* ShadowLabel.m in Sources */,
+				42B8F21E80ED18CFAE9239E1 /* ManicRumbleFallback.m in Sources */,
 				57CDCDC52FD5CBD3005BA4C8 /* Constants.swift in Sources */,
 				5721F1B73027312E00CAC638 /* SteamGridDBKit.swift in Sources */,
 				57CDCDC62FD5CBD3005BA4C8 /* ControllerSkinExtensions.swift in Sources */,
@@ -19583,6 +19598,7 @@
 				A5DE1F6C256BDD250099425B /* HomeViewController.swift in Sources */,
 				A519A38A256FCA50008AD6CE /* StringExtensions.swift in Sources */,
 				57D7CFC22EAA1B5E00F41540 /* ShadowLabel.m in Sources */,
+				0EEDAD458B79533FE7891D77 /* ManicRumbleFallback.m in Sources */,
 				A58C3F4B248E3DB50099E068 /* Constants.swift in Sources */,
 				5721F1B83027312E00CAC638 /* SteamGridDBKit.swift in Sources */,
 				57CC354C2DBF216C00DF7418 /* ControllerSkinExtensions.swift in Sources */,
@@ -20062,6 +20078,7 @@
 				E569108030C2FD5100B58659 /* HomeViewController.swift in Sources */,
 				E569108130C2FD5100B58659 /* StringExtensions.swift in Sources */,
 				E569108230C2FD5100B58659 /* ShadowLabel.m in Sources */,
+				43080D3CB41650EFFF2E13C5 /* ManicRumbleFallback.m in Sources */,
 				E569108330C2FD5100B58659 /* Constants.swift in Sources */,
 				E569108430C2FD5100B58659 /* SteamGridDBKit.swift in Sources */,
 				E569108530C2FD5100B58659 /* ControllerSkinExtensions.swift in Sources */,
@@ -20522,6 +20539,7 @@
 				E5BDFDAA30C14304001D9A50 /* HomeViewController.swift in Sources */,
 				E5BDFDAB30C14304001D9A50 /* StringExtensions.swift in Sources */,
 				E5BDFDAC30C14304001D9A50 /* ShadowLabel.m in Sources */,
+				9C19182FC5AF5E53A485BA00 /* ManicRumbleFallback.m in Sources */,
 				E5BDFDAD30C14304001D9A50 /* Constants.swift in Sources */,
 				E5BDFDAE30C14304001D9A50 /* SteamGridDBKit.swift in Sources */,
 				E5BDFDAF30C14304001D9A50 /* ControllerSkinExtensions.swift in Sources */,

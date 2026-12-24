@@ -22,6 +22,7 @@ struct SettingItem {
              respectSilentMode,
              onlinePlay,
              rumble,
+             forcePhoneRumble,
              skinSound,
              retro,
              triggerPro,
@@ -102,6 +103,8 @@ struct SettingItem {
             return .switch(.init(state: Settings.defalut.respectSilentMode ? .on : .off))
         case .rumble:
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.rumble.rawValue) ?? false) ? .on : .off))
+        case .forcePhoneRumble:
+            return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.forcePhoneRumble.rawValue) ?? false) ? .on : .off))
         case .skinSound:
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.skinSoundEffects.rawValue) ?? true) ? .on : .off))
         default:
@@ -117,6 +120,7 @@ struct SettingItem {
                 .fullScreenWhenConnectController,
                 .respectSilentMode,
                 .rumble,
+                .forcePhoneRumble,
                 .skinSound,
                 .appearance:
             return nil
@@ -138,7 +142,7 @@ struct SettingItem {
             [R.Color.Purple]
         case .theme, .onlinePlay, .FAQ, .featuredItems:
             [R.Color.Orange]
-        case .autoSaveState, .rumble, .feedback, .resetTips:
+        case .autoSaveState, .rumble, .forcePhoneRumble, .feedback, .resetTips:
             [R.Color.Green]
         case .skin, .skinSound, .about:
             [R.Color.Pink]
@@ -202,6 +206,8 @@ struct SettingItem {
         case .retro:
             ASIcon.symbolImage(R.image.retroachievements_iconSymbols(), colors: iconColors)
         case .rumble:
+            ASIcon.symbolImage(R.image.rumble_iconSymbols(), colors: iconColors)
+        case .forcePhoneRumble:
             ASIcon.symbolImage(R.image.rumble_iconSymbols(), colors: iconColors)
         case .appearance:
             ASIcon.symbolImage(R.image.appearance_iconSymbols(), colors: iconColors)
@@ -278,6 +284,8 @@ struct SettingItem {
             "RetroAchievements"
         case .rumble:
             "Rumble"
+        case .forcePhoneRumble:
+            "Force iPhone rumble"
         case .appearance:
             R.string.localizable.appearance()
         case .triggerPro:
@@ -322,6 +330,8 @@ struct SettingItem {
             return R.string.localizable.respectSilentModeDesc()
         } else if type == .rumble {
             return R.string.localizable.rumbleDetail()
+        } else if type == .forcePhoneRumble {
+            return "Game rumble plays on the iPhone's Taptic Engine instead of the controller. Use it when a controller reports haptics but has no vibration motors (e.g. GameSir X5 Lite). Takes effect the next time a game starts."
         } else if type == .appearance {
             return Settings.appearance.desc
         } else if type == .triggerPro {

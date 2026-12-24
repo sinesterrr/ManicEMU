@@ -1,0 +1,186 @@
+name: Fork Build ManicEMU
+
+# Personal fork build: Force iPhone rumble patch, SideloadJIT IPA only (no watchOS/tvOS),
+# fork-v<version> release and personal SideStore source update.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: fork-build-manic-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: build SideloadJIT IPA and update SideStore source
+    runs-on: xcode-27
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+          lfs: true
+          persist-credentials: false
+
+      - name: Ensure LFS objects and submodules are present
+        run: |
+          set -euo pipefail
+          git lfs install --local
+          git lfs pull
+          git submodule foreach --recursive 'git lfs install --local && git lfs pull' || true
+
+      - name: Work out the fork version
+        id: version
+        run: |
+          set -euo pipefail
+          cfg="ManicEmu/ManicEmu/Resources/Config-Base.xcconfig"
+          upstream="$(grep -m1 '^APP_VERSION = ' "$cfg" | sed -E 's/.*= *([^ ]+).*/\1/')"
+          upstream_build="$(grep -m1 '^APP_BUILD_VERSION = ' "$cfg" | sed -E 's/.*= *([^ ]+).*/\1/')"
+          latest="$(gh api "repos/$REPO/releases?per_page=100" --paginate --jq '.[].tag_name' 2>/dev/null \
+            | grep -E '^fork-v[0-9]+\.[0-9]+\.[0-9]+$' | sed 's/^fork-v//' | sort -V | tail -1 || true)"
+          python3 - "$upstream" "$upstream_build" "$latest" <<'PY'
+          import os, pathlib, re, sys
+          up, up_build, latest = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+          def parse(s):
+              m = re.match(r'^(\d+)\.(\d+)\.(\d+)$', s or '')
+              return tuple(map(int, m.groups())) if m else None
+          u = parse(up)
+          if not u:
+              sys.exit('upstream APP_VERSION %r is not X.Y.Z' % up)
+          l = parse(latest)
+          base = max(u, l or (0, 0, 0))
+          version = '%d.%d.%d' % (base[0], base[1], base[2] + 1)
+          build = max(up_build, base[0] * 10000 + base[1] * 100 + base[2] + 1)
+          p = pathlib.Path('ManicEmu/ManicEmu/Resources/Config-Base.xcconfig')
+          t = p.read_text()
+          t = re.sub(r'(?m)^APP_VERSION = .*$', 'APP_VERSION = %s' % version, t)
+          t = re.sub(r'(?m)^APP_BUILD_VERSION = .*$', 'APP_BUILD_VERSION = %d' % build, t)
+          p.write_text(t)
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              f.write('UPSTREAM_VERSION=%s\nFORK_VERSION=%s\nFORK_BUILD=%d\nTAG=fork-v%s\n'
+                      % (up, version, build, version))
+          print('upstream %s (build %s) -> fork %s (build %d)' % (up, up_build, version, build))
+          PY
+          grep -E '^(APP_VERSION|APP_BUILD_VERSION) = ' "$cfg"
+
+      - name: Build SideloadJIT archive
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ManicEmu/ManicEmu.xcodeproj \
+            -scheme ManicEmuSideload \
+            -configuration SideloadRelease \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/ManicEmu.xcarchive" \
+            -derivedDataPath "$PWD/build/DerivedData" \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER=""
+
+      - name: Sign and package SideloadJIT IPA
+        run: |
+          set -euo pipefail
+          app="$PWD/build/ManicEmu.xcarchive/Products/Applications/ManicEmuSideload.app"
+          test -d "$app"
+          # SideloadJIT only: no watchOS or tvOS app should be in this target.
+          if find "$app" -maxdepth 3 \( -iname '*Watch*' -o -name 'ManicEmuTV.app' \) | grep -q .; then
+            echo "error: unexpected watchOS/tvOS payload in SideloadJIT app"
+            find "$app" -maxdepth 3 \( -iname '*Watch*' -o -name 'ManicEmuTV.app' \)
+            exit 1
+          fi
+          # Ad-hoc sign nested code and the app so the IPA is structurally valid; SideStore
+          # re-signs it with the owner's certificate on install.
+          /usr/bin/codesign --force --deep --sign - --timestamp=none "$app"
+          /usr/bin/codesign --verify --deep --strict --verbose=2 "$app"
+          bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+          short_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")"
+          echo "app bundle=$bundle_id version=$short_version"
+          test "$bundle_id" = "com.aoshuang.manicemu"
+          test "$short_version" = "$FORK_VERSION"
+          mkdir -p dist/release build/ipa/Payload
+          rm -rf build/ipa/Payload/*
+          cp -R "$app" build/ipa/Payload/ManicEmuSideload.app
+          name="ManicEMU.v${FORK_VERSION}.SideloadJIT.ipa"
+          ipa_path="$PWD/dist/release/$name"
+          rm -f "$ipa_path" "$ipa_path.sha256"
+          (cd build/ipa && zip -qry "$ipa_path" Payload)
+          (cd dist/release && shasum -a 256 "$name" > "$name.sha256")
+          {
+            echo "IPA_NAME=$name"
+            echo "IPA_PATH=$PWD/dist/release/$name"
+            echo "SHA256=$(cut -d' ' -f1 "dist/release/$name.sha256")"
+            echo "SIZE=$(stat -f %z "dist/release/$name")"
+          } >> "$GITHUB_ENV"
+          ls -lh "dist/release/$name"
+
+      - name: Publish fork release
+        run: |
+          set -euo pipefail
+          notes="Personal fork of Manic EMU with Force iPhone rumble (Settings > Advanced > Force iPhone rumble). SideloadJIT iOS IPA only; no watchOS or tvOS build. Based on upstream ${UPSTREAM_VERSION}, commit ${GITHUB_SHA}. No games, BIOS or system files are included. AGPL-3.0, fork of https://github.com/Manic-EMU/ManicEMU."
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$IPA_PATH" "$IPA_PATH.sha256" --repo "$REPO" --clobber
+          else
+            gh release create "$TAG" "$IPA_PATH" "$IPA_PATH.sha256" --repo "$REPO" \
+              --title "Manic EMU $FORK_VERSION (sinesterrr fork)" --notes "$notes"
+          fi
+
+      - name: Update fork SideStore source (branch sidestore)
+        run: |
+          set -euo pipefail
+          python3 Scripts/fork-update-source.py --repo "$REPO" --version "$FORK_VERSION" --build "$FORK_BUILD" \
+            --upstream-version "$UPSTREAM_VERSION" --tag "$TAG" --ipa "$IPA_PATH" --sha256 "$SHA256" --size "$SIZE"
+
+      - name: Refresh combined SideStore source
+        env:
+          SIDESTORE_DEPLOY_KEY: ${{ secrets.SIDESTORE_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SIDESTORE_DEPLOY_KEY:-}" ]; then
+            echo "SIDESTORE_DEPLOY_KEY not set; skipping combined source refresh"
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/sidestore-ssh"
+          chmod 700 "$RUNNER_TEMP/sidestore-ssh"
+          printf '%s\n' "$SIDESTORE_DEPLOY_KEY" > "$RUNNER_TEMP/sidestore-ssh/deploy_key"
+          chmod 600 "$RUNNER_TEMP/sidestore-ssh/deploy_key"
+          ssh-keyscan github.com > "$RUNNER_TEMP/sidestore-ssh/known_hosts" 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/sidestore-ssh/deploy_key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/sidestore-ssh/known_hosts"
+          git clone --depth 1 git@github.com:sinesterrr/sidestore.git "$RUNNER_TEMP/combined-source"
+          cd "$RUNNER_TEMP/combined-source"
+          python3 merge_sources.py
+          if git diff --quiet -- apps.json; then
+            echo "combined source already current"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add apps.json
+          git commit -m 'chore: refresh fork releases'
+          for try in 1 2 3; do
+            if git push origin HEAD:main; then
+              echo "Refreshed combined SideStore source"
+              exit 0
+            fi
+            git pull --rebase origin main
+          done
+          exit 1

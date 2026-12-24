@@ -2627,8 +2627,13 @@ extension PlayViewController {
             }
             
             //配置Rumble
+            let forcePhoneRumble = Settings.defalut.getExtraBool(key: ExtraKey.forcePhoneRumble.rawValue) ?? false
+            manic_set_force_phone_rumble(forcePhoneRumble)
             if manicGame.safeMode {
                 LibretroCore.sharedInstance().setEnableRumble(false)
+            } else if forcePhoneRumble {
+                // Personal fork: Force iPhone rumble implies game rumble is enabled.
+                LibretroCore.sharedInstance().setEnableRumble(true)
             } else {
                 LibretroCore.sharedInstance().setEnableRumble(Settings.defalut.getExtraBool(key: ExtraKey.rumble.rawValue) ?? false)
             }

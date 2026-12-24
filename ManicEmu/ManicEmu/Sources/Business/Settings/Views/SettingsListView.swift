@@ -126,6 +126,7 @@ class SettingsListView: BaseView {
                                   .init(type: .respectSilentMode),
                                   .init(type: .onlinePlay),
                                   .init(type: .rumble),
+                                  .init(type: .forcePhoneRumble),
                                   .init(type: .skinSound),
                                   .init(type: .retro),
                                   .init(type: .triggerPro),
@@ -142,6 +143,7 @@ class SettingsListView: BaseView {
                                   .init(type: .respectSilentMode),
                                   .init(type: .onlinePlay),
                                   .init(type: .rumble),
+                                  .init(type: .forcePhoneRumble),
                                   .init(type: .skinSound),
                                   .init(type: .retro),
                                   .init(type: .triggerPro),
@@ -551,6 +553,11 @@ class SettingsListView: BaseView {
                         case .rumble:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
                             Settings.defalut.updateExtra(key: ExtraKey.rumble.rawValue, value: value)
+                            
+                        case .forcePhoneRumble:
+                            let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
+                            Settings.defalut.updateExtra(key: ExtraKey.forcePhoneRumble.rawValue, value: value)
+                            manic_set_force_phone_rumble(value)
                             
                         case .appearance:
                             if let index = subActions?.extraValue as? Int {
