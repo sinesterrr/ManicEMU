@@ -124,11 +124,13 @@ class HomeTabBar: BaseView {
     }
     
     enum BarSelection: Int, CaseIterable {
-        case games = 0, imports, settings
+        case games = 0, discover, imports, settings
         
         func next() -> BarSelection {
             switch self {
             case .games:
+                return .discover
+            case .discover:
                 return .imports
             case .imports:
                 return .settings
@@ -141,8 +143,10 @@ class HomeTabBar: BaseView {
             switch self {
             case .games:
                 return .settings
-            case .imports:
+            case .discover:
                 return .games
+            case .imports:
+                return .discover
             case .settings:
                 return .imports
             }
@@ -158,6 +162,15 @@ class HomeTabBar: BaseView {
                                                                 weight: .bold,
                                                                 colors: [R.Color.LabelPrimary.forceStyle(.dark)]),
                                    title: R.string.localizable.tabbarTitleGames())
+    private let discoverBar = BarView(frame: .zero,
+                                      isSelected: false,
+                                      normalSymbol: .symbol(.safari,
+                                                            weight: .bold,
+                                                            colors: [R.Color.LabelPrimary]),
+                                      selectedSymbol: .symbol(.safariFill,
+                                                              weight: .bold,
+                                                              colors: [R.Color.LabelPrimary.forceStyle(.dark)]),
+                                      title: "Discover")
     private let importBar = BarView(frame: .zero,
                                     isSelected: false,
                                     normalSymbol: .symbolImage(R.image.import_iconSymbols(),
@@ -232,6 +245,10 @@ class HomeTabBar: BaseView {
             guard let self, FocusSystem.shared.currentFocusedView == nil else { return }
             self.focusEffect = state == .lift
         }
+        discoverBar.setPressEffectListener { [weak self] state in
+            guard let self, FocusSystem.shared.currentFocusedView == nil else { return }
+            self.focusEffect = state == .lift
+        }
         importBar.setPressEffectListener { [weak self] state in
             guard let self, FocusSystem.shared.currentFocusedView == nil else { return }
             self.focusEffect = state == .lift
@@ -241,15 +258,16 @@ class HomeTabBar: BaseView {
             self.focusEffect = state == .lift
         }
         
-        addSubviews([indicatorView, gamesBar, importBar, settingsBar])
+        addSubviews([indicatorView, gamesBar, discoverBar, importBar, settingsBar])
         if orientation == .portrait {
-            gamesBar.apply(orientation: .portrait)
-            importBar.apply(orientation: .portrait)
-            settingsBar.apply(orientation: .portrait)
+            allBars.forEach { $0.apply(orientation: .portrait) }
         }
         updateViewsConstraints(isInit: true)
         gamesBar.addTapGesture { [weak self] gesture in
             self?.currentSelection = .games
+        }
+        discoverBar.addTapGesture { [weak self] gesture in
+            self?.currentSelection = .discover
         }
         importBar.addTapGesture { [weak self] gesture in
             self?.currentSelection = .imports
@@ -259,6 +277,10 @@ class HomeTabBar: BaseView {
         }
         gamesBar.onFocusConfirm = { [weak self] in
             self?.currentSelection = .games
+            return true
+        }
+        discoverBar.onFocusConfirm = { [weak self] in
+            self?.currentSelection = .discover
             return true
         }
         importBar.onFocusConfirm = { [weak self] in
@@ -278,12 +300,10 @@ class HomeTabBar: BaseView {
                 self?.indicatorView.layerBorderWidth = 0
             }
         }
-        gamesBar.onFocusChange = onFocusChange
-        importBar.onFocusChange = onFocusChange
-        settingsBar.onFocusChange = onFocusChange
+        allBars.forEach { $0.onFocusChange = onFocusChange }
         #if os(tvOS)
         // The system focus engine moves between the bars themselves; the bar is not a focus level there.
-        [gamesBar, importBar, settingsBar].forEach { $0.isFocusable = true }
+        allBars.forEach { $0.isFocusable = true }
         importBar.isHidden = hidesImportTab
         if hidesImportTab {
             importBar.isFocusable = false
@@ -321,14 +341,6 @@ class HomeTabBar: BaseView {
     
     private var hidesImportTab: Bool { !Self.allowsImport }
     
-    /// Landscape bar width: the selected tab takes half, the others a quarter each.
-    private func landscapeWidth(for bar: BarView, contentWidth: CGFloat) -> CGFloat {
-        if hidesImportTab {
-            return bar === importBar ? 0 : contentWidth / 2
-        }
-        return bar.isSelected ? contentWidth / 2 : contentWidth / 4
-    }
-    
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
         if traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
@@ -348,10 +360,17 @@ class HomeTabBar: BaseView {
         super.layoutSubviews()
     }
     
+    private var allBars: [BarView] { [gamesBar, discoverBar, importBar, settingsBar] }
+
+    private var visibleBars: [BarView] {
+        allBars.filter { bar in
+            if bar === importBar { return !hidesImportTab }
+            return true
+        }
+    }
+
     private func applyOrientation() {
-        gamesBar.apply(orientation: orientation)
-        importBar.apply(orientation: orientation)
-        settingsBar.apply(orientation: orientation)
+        allBars.forEach { $0.apply(orientation: orientation) }
         updateViewsConstraints()
         UIView.springAnimate { [weak self] in
             self?.layoutIfNeeded()
@@ -359,25 +378,18 @@ class HomeTabBar: BaseView {
     }
     
     private func updateViewsConstraints(isInit: Bool = false) {
+        importBar.isHidden = hidesImportTab
         if orientation == .portrait {
             usesLandscapeConstraints = false
             updatePortraitConstraints()
-            return
-        }
-        if isInit || !usesLandscapeConstraints {
-            installLandscapeConstraints()
+        } else {
             usesLandscapeConstraints = true
-            // Initial install matches the games-selected spacing. Re-apply when another tab is selected.
-            if !isInit {
-                updateLandscapeConstraints()
-            }
-            return
+            updateLandscapeConstraints()
         }
-        updateLandscapeConstraints()
     }
     
     private func updatePortraitConstraints() {
-        let bars = [gamesBar, importBar, settingsBar]
+        let bars = visibleBars
         let spacing = R.Size.ContentSpaceSmall
         for (index, bar) in bars.enumerated() {
             bar.snp.remakeConstraints { make in
@@ -402,102 +414,42 @@ class HomeTabBar: BaseView {
         }
     }
     
-    private func installLandscapeConstraints() {
-        let contentWidth = R.Size.HomeTabBarSize.width - 3*R.Size.ContentSpaceSmall
-        
-        func makeWidthConstraints(_ make: ConstraintMaker, _ bar: BarView) {
-            make.width.equalTo(landscapeWidth(for: bar, contentWidth: contentWidth))
-        }
-        
-        let temp = [gamesBar, importBar, settingsBar]
-        for (index, view) in temp.enumerated() {
-            view.snp.remakeConstraints { make in
+    private func updateLandscapeConstraints() {
+        let bars = visibleBars
+        guard !bars.isEmpty else { return }
+        let totalWidth = R.Size.HomeTabBarSize.width
+        let inset = R.Size.ContentSpaceExtraSmall
+        let gap = R.Size.ContentSpaceTiny
+        let usableWidth = totalWidth - inset * 2 - gap * CGFloat(max(0, bars.count - 1))
+        let selected = bars.first(where: \.isSelected) ?? gamesBar
+        let selectedWidth = min(usableWidth * 0.42,
+                                max(usableWidth * 0.28, selected.contentWidth + R.Size.ContentSpaceMedium))
+        let otherWidth = bars.count > 1 ? max(0, (usableWidth - selectedWidth) / CGFloat(bars.count - 1)) : selectedWidth
+        for (index, bar) in bars.enumerated() {
+            bar.snp.remakeConstraints { make in
                 if index == 0 {
-                    make.leading.equalToSuperview().offset(R.Size.ContentSpaceSmall)
+                    make.leading.equalToSuperview().offset(inset)
                 } else {
-                    make.leading.equalTo(temp[index-1].snp.trailing).offset(index == 1 ? R.Size.ContentSpaceSmall*1.5 : 0)
+                    make.leading.equalTo(bars[index - 1].snp.trailing).offset(gap)
                 }
                 make.top.bottom.equalToSuperview()
-                if index == temp.count - 1 {
-                    make.trailing.equalToSuperview().offset(-R.Size.ContentSpaceSmall*0.5)
-                } else {
-                    makeWidthConstraints(make, view)
-                }
+                make.width.equalTo(bar.isSelected ? selectedWidth : otherWidth)
             }
         }
-        
         indicatorView.layerCornerRadius = R.Size.ItemHeightTiny / 2
         indicatorView.snp.remakeConstraints { make in
             make.centerY.equalToSuperview()
             make.height.equalTo(R.Size.ItemHeightTiny)
-            if let view = [gamesBar, importBar, settingsBar].filter({ $0.isSelected }).first {
-                make.centerX.equalTo(view)
-                make.width.equalTo(view)
-            }
+            make.centerX.equalTo(selected)
+            make.width.equalTo(selected)
         }
-    }
-    
-    private func updateLandscapeConstraints() {
-        let contentWidth = R.Size.HomeTabBarSize.width - 3*R.Size.ContentSpaceSmall
-        
-        func makeWidthConstraints(_ make: ConstraintMaker, _ bar: BarView) {
-            make.width.equalTo(landscapeWidth(for: bar, contentWidth: contentWidth))
-        }
-        
-        if gamesBar.isSelected {
-                gamesBar.snp.updateConstraints { make in
-                    make.leading.equalToSuperview().offset(R.Size.ContentSpaceSmall)
-                }
-                importBar.snp.updateConstraints { make in
-                    make.leading.equalTo(gamesBar.snp.trailing).offset(R.Size.ContentSpaceSmall*1.5)
-                }
-                settingsBar.snp.updateConstraints { make in
-                    make.leading.equalTo(importBar.snp.trailing)
-                    make.trailing.equalToSuperview().offset(-R.Size.ContentSpaceSmall*0.5)
-                }
-            } else if importBar.isSelected {
-                gamesBar.snp.updateConstraints { make in
-                    make.leading.equalToSuperview().offset(R.Size.ContentSpaceSmall*0.5)
-                }
-                importBar.snp.updateConstraints { make in
-                    make.leading.equalTo(gamesBar.snp.trailing).offset(R.Size.ContentSpaceSmall)
-                }
-                settingsBar.snp.updateConstraints { make in
-                    make.leading.equalTo(importBar.snp.trailing).offset(R.Size.ContentSpaceSmall)
-                    make.trailing.equalToSuperview().offset(-R.Size.ContentSpaceSmall*0.5)
-                }
-            } else if settingsBar.isSelected {
-                gamesBar.snp.updateConstraints { make in
-                    make.leading.equalToSuperview().offset(R.Size.ContentSpaceSmall*0.5)
-                }
-                importBar.snp.updateConstraints { make in
-                    make.leading.equalTo(gamesBar.snp.trailing)
-                }
-                settingsBar.snp.updateConstraints { make in
-                    make.leading.equalTo(importBar.snp.trailing).offset(R.Size.ContentSpaceSmall*1.5)
-                    make.trailing.equalToSuperview().offset(-R.Size.ContentSpaceSmall)
-                }
-            }
-            
-            [gamesBar, importBar].forEach { view in
-                view.snp.updateConstraints { make in
-                    makeWidthConstraints(make, view)
-                }
-            }
-            indicatorView.snp.remakeConstraints { make in
-                make.centerY.equalToSuperview()
-                make.height.equalTo(R.Size.ItemHeightTiny)
-                if let view = [gamesBar, importBar, settingsBar].filter({ $0.isSelected }).first {
-                    make.centerX.equalTo(view)
-                    make.width.equalTo(view)
-                }
-                
-            }
     }
     
     func nextSelection() {
         switch currentSelection {
         case .games:
+            currentSelection = .discover
+        case .discover:
             currentSelection = hidesImportTab ? .settings : .imports
         case .imports:
             currentSelection = .settings
@@ -510,10 +462,12 @@ class HomeTabBar: BaseView {
         switch currentSelection {
         case .games:
             currentSelection = .settings
-        case .imports:
+        case .discover:
             currentSelection = .games
+        case .imports:
+            currentSelection = .discover
         case .settings:
-            currentSelection = hidesImportTab ? .games : .imports
+            currentSelection = hidesImportTab ? .discover : .imports
         }
     }
 }
@@ -570,12 +524,13 @@ extension HomeTabBar: FocusContainer {
 
 extension HomeTabBar {
     private var orderedBars: [BarView] {
-        hidesImportTab ? [gamesBar, settingsBar] : [gamesBar, importBar, settingsBar]
+        hidesImportTab ? [gamesBar, discoverBar, settingsBar] : [gamesBar, discoverBar, importBar, settingsBar]
     }
 
     private func barView(for selection: BarSelection) -> BarView {
         switch selection {
         case .games: return gamesBar
+        case .discover: return discoverBar
         case .imports: return importBar
         case .settings: return settingsBar
         }
@@ -583,6 +538,7 @@ extension HomeTabBar {
 
     private func selection(for bar: BarView) -> BarSelection? {
         if bar === gamesBar { return .games }
+        if bar === discoverBar { return .discover }
         if bar === importBar { return .imports }
         if bar === settingsBar { return .settings }
         return nil

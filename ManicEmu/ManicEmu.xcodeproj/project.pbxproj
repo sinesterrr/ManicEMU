@@ -7,6 +7,41 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D15C0B000000000000000001 /* DiscoverModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000001 /* DiscoverModels.swift */; };
+		D15C0B000000000000000002 /* DiscoverService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000002 /* DiscoverService.swift */; };
+		D15C0B000000000000000003 /* DiscoverGameCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000003 /* DiscoverGameCell.swift */; };
+		D15C0B000000000000000004 /* DiscoverViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000004 /* DiscoverViewController.swift */; };
+		D15C0B000000000000000005 /* DiscoverDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000005 /* DiscoverDetailViewController.swift */; };
+		D15C0B000000000000000006 /* DiscoverModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000001 /* DiscoverModels.swift */; };
+		D15C0B000000000000000007 /* DiscoverService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000002 /* DiscoverService.swift */; };
+		D15C0B000000000000000008 /* DiscoverGameCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000003 /* DiscoverGameCell.swift */; };
+		D15C0B000000000000000009 /* DiscoverViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000004 /* DiscoverViewController.swift */; };
+		D15C0B000000000000000010 /* DiscoverDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000005 /* DiscoverDetailViewController.swift */; };
+		D15C0B000000000000000011 /* DiscoverModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000001 /* DiscoverModels.swift */; };
+		D15C0B000000000000000012 /* DiscoverService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000002 /* DiscoverService.swift */; };
+		D15C0B000000000000000013 /* DiscoverGameCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000003 /* DiscoverGameCell.swift */; };
+		D15C0B000000000000000014 /* DiscoverViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000004 /* DiscoverViewController.swift */; };
+		D15C0B000000000000000015 /* DiscoverDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000005 /* DiscoverDetailViewController.swift */; };
+		D15C0B000000000000000016 /* DiscoverModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000001 /* DiscoverModels.swift */; };
+		D15C0B000000000000000017 /* DiscoverService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000002 /* DiscoverService.swift */; };
+		D15C0B000000000000000018 /* DiscoverGameCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000003 /* DiscoverGameCell.swift */; };
+		D15C0B000000000000000019 /* DiscoverViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000004 /* DiscoverViewController.swift */; };
+		D15C0B000000000000000020 /* DiscoverDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000005 /* DiscoverDetailViewController.swift */; };
+		D15C0B000000000000000021 /* DiscoverModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000001 /* DiscoverModels.swift */; };
+		D15C0B000000000000000022 /* DiscoverService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000002 /* DiscoverService.swift */; };
+		D15C0B000000000000000023 /* DiscoverGameCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000003 /* DiscoverGameCell.swift */; };
+		D15C0B000000000000000024 /* DiscoverViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000004 /* DiscoverViewController.swift */; };
+		D15C0B000000000000000025 /* DiscoverDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000005 /* DiscoverDetailViewController.swift */; };
+		D15C0B000000000000000026 /* DiscoverModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000001 /* DiscoverModels.swift */; };
+		D15C0B000000000000000027 /* DiscoverService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000002 /* DiscoverService.swift */; };
+		D15C0B000000000000000028 /* DiscoverGameCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000003 /* DiscoverGameCell.swift */; };
+		D15C0B000000000000000029 /* DiscoverViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000004 /* DiscoverViewController.swift */; };
+		D15C0B000000000000000030 /* DiscoverDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000005 /* DiscoverDetailViewController.swift */; };
+		D15C0B000000000000000031 /* DiscoverModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000001 /* DiscoverModels.swift */; };
+		D15C0B000000000000000032 /* DiscoverService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000002 /* DiscoverService.swift */; };
+		D15C0B000000000000000033 /* DiscoverGameCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000003 /* DiscoverGameCell.swift */; };
+		D15C0B000000000000000034 /* DiscoverViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000004 /* DiscoverViewController.swift */; };
+		D15C0B000000000000000035 /* DiscoverDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000005 /* DiscoverDetailViewController.swift */; };
 		00000000000051A10000000F /* RuffleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B188E5A6DD343E5960ABEF0 /* RuffleView.swift */; };
 		00000000000051A100000010 /* FLASH.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6809D2DE31034EF5B9135498 /* FLASH.swift */; };
 		00000000000051A100000011 /* WSC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16B86ECC930242969A108735 /* WSC.swift */; };
@@ -4643,6 +4678,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		D15C0A000000000000000001 /* DiscoverModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverModels.swift; sourceTree = "<group>"; };
+		D15C0A000000000000000002 /* DiscoverService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverService.swift; sourceTree = "<group>"; };
+		D15C0A000000000000000003 /* DiscoverGameCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverGameCell.swift; sourceTree = "<group>"; };
+		D15C0A000000000000000004 /* DiscoverViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverViewController.swift; sourceTree = "<group>"; };
+		D15C0A000000000000000005 /* DiscoverDetailViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverDetailViewController.swift; sourceTree = "<group>"; };
 		00000000000051A100000002 /* ManicEmuSimulator.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ManicEmuSimulator.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		03741E2E8CB24E5790E97476 /* puae.libretro.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = puae.libretro.framework; path = ../Cores/puae.libretro.framework; sourceTree = SOURCE_ROOT; };
 		0A2DDA01B1DB4E15B8F0C5C6 /* Wii.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wii.swift; sourceTree = "<group>"; };
@@ -16388,6 +16428,7 @@
 			children = (
 				A561F94C257DCB4C00E800A8 /* Common */,
 				A5DE1F63256BDC8B0099425B /* Home */,
+				D15C0C000000000000000001 /* Discover */,
 				57605FF22D20F1BB00A98B0C /* Games */,
 				57913B3D2D5ED463004D51AA /* GameInfo */,
 				57913AF62D5D8D70004D51AA /* Controllers */,
@@ -16793,6 +16834,18 @@
 				57BA7463303486E20039E284 /* FocusShortcutsTipsView.swift */,
 			);
 			path = FocusKit;
+			sourceTree = "<group>";
+		};
+		D15C0C000000000000000001 /* Discover */ = {
+			isa = PBXGroup;
+			children = (
+				D15C0A000000000000000001 /* DiscoverModels.swift */,
+				D15C0A000000000000000002 /* DiscoverService.swift */,
+				D15C0A000000000000000003 /* DiscoverGameCell.swift */,
+				D15C0A000000000000000004 /* DiscoverViewController.swift */,
+				D15C0A000000000000000005 /* DiscoverDetailViewController.swift */,
+			);
+			path = Discover;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -17618,6 +17671,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D15C0B000000000000000001 /* DiscoverModels.swift in Sources */,
+				D15C0B000000000000000002 /* DiscoverService.swift in Sources */,
+				D15C0B000000000000000003 /* DiscoverGameCell.swift in Sources */,
+				D15C0B000000000000000004 /* DiscoverViewController.swift in Sources */,
+				D15C0B000000000000000005 /* DiscoverDetailViewController.swift in Sources */,
+
 				00000000000051A10000000F /* RuffleView.swift in Sources */,
 				00000000000051A100000010 /* FLASH.swift in Sources */,
 				00000000000051A100000011 /* WSC.swift in Sources */,
@@ -18083,6 +18142,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D15C0B000000000000000006 /* DiscoverModels.swift in Sources */,
+				D15C0B000000000000000007 /* DiscoverService.swift in Sources */,
+				D15C0B000000000000000008 /* DiscoverGameCell.swift in Sources */,
+				D15C0B000000000000000009 /* DiscoverViewController.swift in Sources */,
+				D15C0B000000000000000010 /* DiscoverDetailViewController.swift in Sources */,
+
 				C425CFE2F6744DD2B82FDB01 /* RuffleView.swift in Sources */,
 				4C03A073F6DB40669F022100 /* FLASH.swift in Sources */,
 				58D0423D007B462DB353AA16 /* WSC.swift in Sources */,
@@ -18546,6 +18611,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D15C0B000000000000000011 /* DiscoverModels.swift in Sources */,
+				D15C0B000000000000000012 /* DiscoverService.swift in Sources */,
+				D15C0B000000000000000013 /* DiscoverGameCell.swift in Sources */,
+				D15C0B000000000000000014 /* DiscoverViewController.swift in Sources */,
+				D15C0B000000000000000015 /* DiscoverDetailViewController.swift in Sources */,
+
 				57B592342FD06D3A003C4235 /* UIWindowExtensions.swift in Sources */,
 				351982400C8E83FF2D128561 /* RuffleView.swift in Sources */,
 				822982A13C608D68E21B18AF /* FLASH.swift in Sources */,
@@ -19009,6 +19080,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D15C0B000000000000000016 /* DiscoverModels.swift in Sources */,
+				D15C0B000000000000000017 /* DiscoverService.swift in Sources */,
+				D15C0B000000000000000018 /* DiscoverGameCell.swift in Sources */,
+				D15C0B000000000000000019 /* DiscoverViewController.swift in Sources */,
+				D15C0B000000000000000020 /* DiscoverDetailViewController.swift in Sources */,
+
 				220A1FDAB02E4E41999363CA /* RuffleView.swift in Sources */,
 				2315CFACDCA546689D506EEB /* FLASH.swift in Sources */,
 				54CDF4E1512F4F639EE3CDC2 /* WSC.swift in Sources */,
@@ -19494,6 +19571,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D15C0B000000000000000021 /* DiscoverModels.swift in Sources */,
+				D15C0B000000000000000022 /* DiscoverService.swift in Sources */,
+				D15C0B000000000000000023 /* DiscoverGameCell.swift in Sources */,
+				D15C0B000000000000000024 /* DiscoverViewController.swift in Sources */,
+				D15C0B000000000000000025 /* DiscoverDetailViewController.swift in Sources */,
+
 				E4DFA97292C840F29BC49ED5 /* RuffleView.swift in Sources */,
 				A0D929BA27CC4FE68A49BDAB /* FLASH.swift in Sources */,
 				AD7D0110DD684A0DA5505F08 /* WSC.swift in Sources */,
@@ -19976,6 +20059,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D15C0B000000000000000026 /* DiscoverModels.swift in Sources */,
+				D15C0B000000000000000027 /* DiscoverService.swift in Sources */,
+				D15C0B000000000000000028 /* DiscoverGameCell.swift in Sources */,
+				D15C0B000000000000000029 /* DiscoverViewController.swift in Sources */,
+				D15C0B000000000000000030 /* DiscoverDetailViewController.swift in Sources */,
+
 				E569101D30C2FD5100B58659 /* RuffleView.swift in Sources */,
 				E569101E30C2FD5100B58659 /* FLASH.swift in Sources */,
 				E569101F30C2FD5100B58659 /* WSC.swift in Sources */,
@@ -20441,6 +20530,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D15C0B000000000000000031 /* DiscoverModels.swift in Sources */,
+				D15C0B000000000000000032 /* DiscoverService.swift in Sources */,
+				D15C0B000000000000000033 /* DiscoverGameCell.swift in Sources */,
+				D15C0B000000000000000034 /* DiscoverViewController.swift in Sources */,
+				D15C0B000000000000000035 /* DiscoverDetailViewController.swift in Sources */,
+
 				E5BDFD4C30C14304001D9A50 /* UIWindowExtensions.swift in Sources */,
 				E5BDFD4D30C14304001D9A50 /* RuffleView.swift in Sources */,
 				E5BDFD4E30C14304001D9A50 /* FLASH.swift in Sources */,

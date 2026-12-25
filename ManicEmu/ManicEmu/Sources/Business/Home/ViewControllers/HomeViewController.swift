@@ -19,6 +19,7 @@ import BlurUIKit
 class HomeViewController: BaseViewController {
     
     private let gamesViewController = GamesViewController()
+    private let discoverViewController = DiscoverViewController()
     
     /// Nil in tvOS Transfer mode. Import is not created, so it cannot be opened.
     private let importViewController: ImportViewController? = {
@@ -30,8 +31,8 @@ class HomeViewController: BaseViewController {
     
     private lazy var childControllers: [BaseViewController] = {
         let ordered: [BaseViewController?] = Locale.isRTLLanguage
-            ? [settingsViewController, importViewController, gamesViewController]
-            : [gamesViewController, importViewController, settingsViewController]
+            ? [settingsViewController, importViewController, discoverViewController, gamesViewController]
+            : [gamesViewController, discoverViewController, importViewController, settingsViewController]
         return ordered.compactMap { $0 }
     }()
     
@@ -66,10 +67,11 @@ class HomeViewController: BaseViewController {
             if HomeTabBar.allowsImport {
                 var mapped = selection
                 if Locale.isRTLLanguage {
-                    if mapped == .games {
-                        mapped = .settings
-                    } else if mapped == .settings {
-                        mapped = .games
+                    switch mapped {
+                    case .games: mapped = .settings
+                    case .discover: mapped = .imports
+                    case .imports: mapped = .discover
+                    case .settings: mapped = .games
                     }
                 }
                 page = mapped.rawValue
@@ -85,6 +87,13 @@ class HomeViewController: BaseViewController {
                 if UIDevice.isPhone, self.view.preferredLayoutStyle == .landscape {
                     self.gamesViewController.view.masksToBounds = false
                 }
+                
+            case .discover:
+                Log.debug("切换到发现")
+                if UIDevice.isPhone, self.view.preferredLayoutStyle == .landscape {
+                    self.gamesViewController.view.masksToBounds = true
+                }
+                self.discoverViewController.refreshIfNeeded()
                 
             case .imports:
                 Log.debug("切换到导入")
@@ -134,6 +143,8 @@ class HomeViewController: BaseViewController {
         switch homeTabBar.currentSelection {
         case .games:
             return gamesViewController
+        case .discover:
+            return discoverViewController
         case .imports:
             return importViewController ?? gamesViewController
         case .settings:
@@ -438,15 +449,18 @@ class HomeViewController: BaseViewController {
             var tabCommands = [
                 FocusCommand(key: FocusKey("control+1"), title: R.string.localizable.tabbarTitleGames(), action: { [weak self] in
                     self?.homeTabBar.currentSelection = .games
+                }),
+                FocusCommand(key: FocusKey("control+2"), title: "Discover", action: { [weak self] in
+                    self?.homeTabBar.currentSelection = .discover
                 })
             ]
             if HomeTabBar.allowsImport {
-                tabCommands.append(FocusCommand(key: FocusKey("control+2"), title: R.string.localizable.tabbarTitleImport(), action: { [weak self] in
+                tabCommands.append(FocusCommand(key: FocusKey("control+3"), title: R.string.localizable.tabbarTitleImport(), action: { [weak self] in
                     self?.homeTabBar.currentSelection = .imports
                 }))
             }
             tabCommands.append(contentsOf: [
-                FocusCommand(key: FocusKey("control+3"), title: R.string.localizable.tabbarTitleSettings(), action: { [weak self] in
+                FocusCommand(key: FocusKey("control+4"), title: R.string.localizable.tabbarTitleSettings(), action: { [weak self] in
                     self?.homeTabBar.currentSelection = .settings
                 }),
                 FocusCommand(key: FocusKey("l2"), title: R.string.localizable.nextTap(), action: { [weak self] in
@@ -544,6 +558,7 @@ extension HomeViewController: PageContentViewDelegate {
     private static func pageTitle(for controller: UIViewController) -> String {
         switch controller {
         case is GamesViewController: return String(HomeTabBar.BarSelection.games.rawValue)
+        case is DiscoverViewController: return String(HomeTabBar.BarSelection.discover.rawValue)
         case is ImportViewController: return String(HomeTabBar.BarSelection.imports.rawValue)
         default: return String(HomeTabBar.BarSelection.settings.rawValue)
         }
@@ -554,6 +569,7 @@ extension HomeViewController: PageContentViewDelegate {
         childControllers.firstIndex { controller in
             switch selection {
             case .games: return controller is GamesViewController
+            case .discover: return controller is DiscoverViewController
             case .imports: return controller is ImportViewController
             case .settings: return controller is SettingsViewController
             }
@@ -566,16 +582,24 @@ extension HomeViewController: PageContentViewDelegate {
                 guard childControllers.indices.contains(index) else { return nil }
                 switch childControllers[index] {
                 case is GamesViewController: return .games
+                case is DiscoverViewController: return .discover
                 case is ImportViewController: return .imports
                 default: return .settings
                 }
             }
             var realIndex = index
             if Locale.isRTLLanguage {
-                if index == HomeTabBar.BarSelection.games.rawValue {
+                switch index {
+                case HomeTabBar.BarSelection.games.rawValue:
                     realIndex = HomeTabBar.BarSelection.settings.rawValue
-                } else if index == HomeTabBar.BarSelection.settings.rawValue {
+                case HomeTabBar.BarSelection.settings.rawValue:
                     realIndex = HomeTabBar.BarSelection.games.rawValue
+                case HomeTabBar.BarSelection.discover.rawValue:
+                    realIndex = HomeTabBar.BarSelection.imports.rawValue
+                case HomeTabBar.BarSelection.imports.rawValue:
+                    realIndex = HomeTabBar.BarSelection.discover.rawValue
+                default:
+                    break
                 }
             }
             return HomeTabBar.BarSelection(rawValue: realIndex)
