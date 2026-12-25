@@ -187,42 +187,54 @@ fileprivate struct OnlineCoverFile {
     var fileName: String
 }
 
+fileprivate enum OnlineCoverCategory: String, CaseIterable {
+    case boxarts = "Named_Boxarts"
+    case snaps = "Named_Snaps"
+    case titles = "Named_Titles"
+}
+
 fileprivate enum OnlineCoverProvider {
     case jsDelivr
     case libretro
     
-    func url(for file: OnlineCoverFile) -> URL? {
+    func url(for file: OnlineCoverFile, category: OnlineCoverCategory = .boxarts) -> URL? {
         switch self {
         case .jsDelivr:
-            let root = "https://cdn.jsdelivr.net/gh/libretro-thumbnails/\(file.repo)@master/Named_Boxarts"
+            let root = "https://cdn.jsdelivr.net/gh/libretro-thumbnails/\(file.repo)@master/\(category.rawValue)"
             return URL(string: root).map { OnlineCoverDownload.appendingRelativePath(file.fileName, to: $0) }
         case .libretro:
             guard let root = URL(string: "https://thumbnails.libretro.com") else { return nil }
             let directory = root
                 .appendingPathComponent(file.folder)
-                .appendingPathComponent("Named_Boxarts")
+                .appendingPathComponent(category.rawValue)
             return OnlineCoverDownload.appendingRelativePath(file.fileName, to: directory)
         }
     }
+}
+
+fileprivate struct OnlineCoverRequest {
+    let file: OnlineCoverFile
+    let category: OnlineCoverCategory
 }
 
 fileprivate enum OnlineCoverDownload {
     /// First entry is stored on the game and requested first. Move one to the front to switch hosts.
     static var providers: [OnlineCoverProvider] = [.jsDelivr, .libretro]
     
-    static func primaryURL(repo: String, folder: String, fileName: String) -> URL? {
+    static func primaryURL(repo: String, folder: String, fileName: String, category: OnlineCoverCategory = .boxarts) -> URL? {
         let file = OnlineCoverFile(repo: repo, folder: folder, fileName: fileName)
-        return providers.first?.url(for: file)
+        return providers.first?.url(for: file, category: category)
     }
     
-    static func candidateURLs(for file: OnlineCoverFile) -> [URL] {
-        providers.compactMap { $0.url(for: file) }
+    static func candidateURLs(for file: OnlineCoverFile, category: OnlineCoverCategory = .boxarts) -> [URL] {
+        providers.compactMap { $0.url(for: file, category: category) }
     }
     
-    static func coverFile(from url: URL) -> OnlineCoverFile? {
+    static func coverRequest(from url: URL) -> OnlineCoverRequest? {
         guard let host = url.host?.lowercased() else { return nil }
         let parts = url.pathComponents.filter { $0 != "/" }
-        guard let namedIndex = parts.firstIndex(of: "Named_Boxarts"),
+        guard let namedIndex = parts.firstIndex(where: { OnlineCoverCategory(rawValue: $0) != nil }),
+              let category = OnlineCoverCategory(rawValue: parts[namedIndex]),
               namedIndex > 0,
               namedIndex + 1 < parts.count else { return nil }
         let fileName = parts[(namedIndex + 1)...].joined(separator: "/")
@@ -234,10 +246,12 @@ fileprivate enum OnlineCoverDownload {
             guard let at = parent.lastIndex(of: "@") else { return nil }
             let repo = String(parent[..<at])
             guard let platform = BoxartPlatform(repo: repo) else { return nil }
-            return OnlineCoverFile(repo: platform.repo, folder: platform.folder, fileName: fileName)
+            return OnlineCoverRequest(file: OnlineCoverFile(repo: platform.repo, folder: platform.folder, fileName: fileName),
+                                      category: category)
         case "thumbnails.libretro.com":
             guard let platform = BoxartPlatform(folder: parent) else { return nil }
-            return OnlineCoverFile(repo: platform.repo, folder: platform.folder, fileName: fileName)
+            return OnlineCoverRequest(file: OnlineCoverFile(repo: platform.repo, folder: platform.folder, fileName: fileName),
+                                      category: category)
         default:
             return nil
         }
@@ -269,7 +283,7 @@ fileprivate final class OnlineCoverURLProtocol: URLProtocol, @unchecked Sendable
     override class func canInit(with request: URLRequest) -> Bool {
         guard URLProtocol.property(forKey: handledKey, in: request) == nil else { return false }
         guard let url = request.url else { return false }
-        return OnlineCoverDownload.coverFile(from: url) != nil
+        return OnlineCoverDownload.coverRequest(from: url) != nil
     }
     
     override class func canonicalRequest(for request: URLRequest) -> URLRequest {
@@ -277,11 +291,11 @@ fileprivate final class OnlineCoverURLProtocol: URLProtocol, @unchecked Sendable
     }
     
     override func startLoading() {
-        guard let url = request.url, let file = OnlineCoverDownload.coverFile(from: url) else {
+        guard let url = request.url, let coverRequest = OnlineCoverDownload.coverRequest(from: url) else {
             client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
             return
         }
-        let candidates = OnlineCoverDownload.candidateURLs(for: file)
+        let candidates = OnlineCoverDownload.candidateURLs(for: coverRequest.file, category: coverRequest.category)
         guard !candidates.isEmpty else {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
             return
@@ -341,8 +355,8 @@ fileprivate final class OnlineCoverURLProtocol: URLProtocol, @unchecked Sendable
                 if hop < Self.maxReferenceHops,
                    let reference = Self.imageReference(in: data),
                    let resolved = Self.url(for: reference, relativeTo: url),
-                   let file = OnlineCoverDownload.coverFile(from: resolved) {
-                    let rewritten = OnlineCoverDownload.candidateURLs(for: file)
+                   let resolvedRequest = OnlineCoverDownload.coverRequest(from: resolved) {
+                    let rewritten = OnlineCoverDownload.candidateURLs(for: resolvedRequest.file, category: resolvedRequest.category)
                     guard rewritten.indices.contains(index) else {
                         self.load(urls, index: index + 1, lastError: URLError(.cannotDecodeContentData), hop: hop)
                         return
@@ -427,10 +441,10 @@ fileprivate final class OnlineCoverURLProtocol: URLProtocol, @unchecked Sendable
         return trimmed
     }
     
-    /// Resolve a same-repo filename without leaving `Named_Boxarts`.
+    /// Resolve a same-repo filename without leaving the current thumbnail category.
     private static func url(for reference: String, relativeTo fileURL: URL) -> URL? {
         let originalParts = fileURL.pathComponents
-        guard let namedIndex = originalParts.firstIndex(of: "Named_Boxarts") else { return nil }
+        guard let namedIndex = originalParts.firstIndex(where: { OnlineCoverCategory(rawValue: $0) != nil }) else { return nil }
         var url = fileURL.deletingLastPathComponent()
         for raw in reference.split(separator: "/", omittingEmptySubsequences: false) {
             let component = String(raw)
@@ -760,6 +774,38 @@ class OnlineCoverManager {
             }
         }
         
+        /// Free Libretro gameplay/title thumbnails for the matched game filename.
+        static func searchScreenshots(coverMatch: CoverMatch, completion: @escaping ([URL]) -> Void) {
+            if coverMatch.gameType == .gba, coverMatch.gameName.isMottoQuestforAdventureName {
+                completion(MottoQuestforAdventure.gameplays)
+                return
+            }
+            guard coverMatch.gameType != .flash,
+                  coverMatch.gameType != .ns,
+                  coverMatch.gameType != .j2me,
+                  coverMatch.gameType != .symbian,
+                  coverMatch.gameType != .psv,
+                  let platform = BoxartPlatform.resolve(gameType: coverMatch.gameType,
+                                                        isNaomi: coverMatch.isNaomi,
+                                                        isAtomiswave: coverMatch.isAtomiswave) else {
+                completion([])
+                return
+            }
+            let matchList = BoxartIndex.fileNames(platform: platform.rawValue)
+            translateGameName(coverMatch.gameName, gameID: nil) { gameName in
+                let ranked = CoverNameMatch.candidates(query: gameName, fileNames: matchList)
+                guard let fileName = ranked.first?.fileName else {
+                    completion([])
+                    return
+                }
+                let file = OnlineCoverFile(repo: platform.repo, folder: platform.folder, fileName: fileName)
+                let urls = [OnlineCoverCategory.snaps, .titles].compactMap { category in
+                    OnlineCoverDownload.providers.first?.url(for: file, category: category)
+                }
+                completion(urls)
+            }
+        }
+
         private static func coverResult(from lookup: AnotherCoverKit.Lookup) -> (urls: [URL], retry: Bool) {
             switch lookup {
             case .matched(let url):
@@ -911,7 +957,11 @@ class OnlineCoverManager {
     static func translateGameName(_ name: String, gameID: String? = nil, completion: ((String) -> Void)? = nil) {
         MatchOperation.translateGameName(name, gameID: gameID, completion: completion)
     }
-    
+
+    static func searchScreenshots(coverMatch: CoverMatch, completion: @escaping ([URL]) -> Void) {
+        MatchOperation.searchScreenshots(coverMatch: coverMatch, completion: completion)
+    }
+
     /// Install the cover-host rewrite before any Kingfisher download. iOS and tvOS share this entry.
     static func installCoverProxy() {
         let downloader = KingfisherManager.shared.downloader

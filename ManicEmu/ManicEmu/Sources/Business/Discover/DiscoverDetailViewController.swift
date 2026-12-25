@@ -23,6 +23,9 @@ final class DiscoverDetailViewController: BaseViewController {
     private let coverView = UIImageView()
     private let closeButton = UIButton(type: .system)
     private let downloadButton = UIButton(type: .system)
+    private let screenshotsSection = UIStackView()
+    private let screenshotsScrollView = UIScrollView()
+    private let screenshotsStack = UIStackView()
     private var versionRows: [DiscoverVersionRow] = []
 
     init(group: DiscoverGameGroup,
@@ -219,6 +222,37 @@ final class DiscoverDetailViewController: BaseViewController {
             contentStack.addArrangedSubview(publisherLabel)
         }
 
+        screenshotsSection.axis = .vertical
+        screenshotsSection.alignment = .fill
+        screenshotsSection.spacing = 8
+        screenshotsSection.isHidden = true
+        contentStack.addArrangedSubview(screenshotsSection)
+
+        let screenshotsTitle = UILabel()
+        screenshotsTitle.text = "SCREENSHOTS"
+        screenshotsTitle.font = .systemFont(ofSize: 10, weight: .bold)
+        screenshotsTitle.textColor = R.Color.LabelTertiary
+        screenshotsSection.addArrangedSubview(screenshotsTitle)
+
+        screenshotsScrollView.showsHorizontalScrollIndicator = false
+        screenshotsScrollView.alwaysBounceHorizontal = true
+        screenshotsSection.addArrangedSubview(screenshotsScrollView)
+        screenshotsScrollView.snp.makeConstraints { make in
+            make.height.equalTo(160)
+        }
+
+        screenshotsStack.axis = .horizontal
+        screenshotsStack.alignment = .fill
+        screenshotsStack.spacing = 8
+        screenshotsScrollView.addSubview(screenshotsStack)
+        screenshotsStack.snp.makeConstraints { make in
+            make.leading.equalTo(screenshotsScrollView.contentLayoutGuide.snp.leading)
+            make.trailing.equalTo(screenshotsScrollView.contentLayoutGuide.snp.trailing)
+            make.top.equalTo(screenshotsScrollView.contentLayoutGuide.snp.top)
+            make.bottom.equalTo(screenshotsScrollView.contentLayoutGuide.snp.bottom)
+            make.height.equalTo(screenshotsScrollView.frameLayoutGuide.snp.height)
+        }
+
         if group.isDuplicateGroup {
             let chooseHeader = UIStackView()
             chooseHeader.axis = .horizontal
@@ -324,6 +358,62 @@ final class DiscoverDetailViewController: BaseViewController {
                                     .processor(DownsamplingImageProcessor(size: CGSize(width: 336, height: 420))),
                                     .transition(.fade(0.15))
                                   ])
+        }
+        loadScreenshots()
+    }
+
+    private func loadScreenshots() {
+        let group = self.group
+        Task { [weak self] in
+            let urls = await DiscoverEnrichmentLoader.loadScreenshots(group: group)
+            await MainActor.run { [weak self] in
+                self?.applyScreenshots(urls)
+            }
+        }
+    }
+
+    private func applyScreenshots(_ urls: [URL]) {
+        screenshotsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        guard !urls.isEmpty else {
+            screenshotsSection.isHidden = true
+            return
+        }
+        screenshotsSection.isHidden = false
+        for url in urls {
+            let card = UIView()
+            card.backgroundColor = R.Color.BackgroundSecondary
+            card.layer.cornerRadius = R.Size.CornerRadiusSmall
+            card.layer.borderWidth = 1
+            card.layer.borderColor = R.Color.Border.cgColor
+            card.clipsToBounds = true
+            card.snp.makeConstraints { make in
+                make.width.equalTo(240)
+                make.height.equalTo(160)
+            }
+
+            let imageView = UIImageView()
+            imageView.contentMode = .scaleAspectFit
+            imageView.backgroundColor = R.Color.BackgroundSecondary
+            imageView.clipsToBounds = true
+            card.addSubview(imageView)
+            imageView.snp.makeConstraints { make in
+                make.edges.equalToSuperview()
+            }
+            screenshotsStack.addArrangedSubview(card)
+
+            imageView.kf.setImage(with: url,
+                                  options: [
+                                    .processor(DownsamplingImageProcessor(size: CGSize(width: 480, height: 320))),
+                                    .transition(.fade(0.15))
+                                  ]) { [weak self, weak card] result in
+                guard case .failure = result else { return }
+                DispatchQueue.main.async {
+                    card?.removeFromSuperview()
+                    if let self, self.screenshotsStack.arrangedSubviews.isEmpty {
+                        self.screenshotsSection.isHidden = true
+                    }
+                }
+            }
         }
     }
 

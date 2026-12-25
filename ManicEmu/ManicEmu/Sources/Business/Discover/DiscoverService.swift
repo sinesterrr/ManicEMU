@@ -552,6 +552,21 @@ enum DiscoverEnrichmentLoader {
         }
     }
 
+    static func loadScreenshots(group: DiscoverGameGroup) async -> [URL] {
+        guard group.representative.hasConcreteGameType,
+              group.gameType.rawValue != GameType.flash.rawValue,
+              group.gameType.rawValue != GameType.notSupport.rawValue else { return [] }
+        let match = OnlineCoverManager.CoverMatch(gameType: group.gameType,
+                                                  gameID: "discover-shots:\(group.id)",
+                                                  gameName: group.title,
+                                                  fileExtension: group.fileExtension)
+        return await withCheckedContinuation { (continuation: CheckedContinuation<[URL], Never>) in
+            OnlineCoverManager.searchScreenshots(coverMatch: match) { urls in
+                continuation.resume(returning: urls)
+            }
+        }
+    }
+
     private static func normalize(_ name: String) -> String {
         String(name.lowercased().filter { $0.isLetter || $0.isNumber })
     }

@@ -115,7 +115,15 @@ width-aware for four bars and RTL order maps Games↔Settings, Discover↔Import
   from `HomeViewController` when the Discover tab is selected and compares server
   snapshots so tab switches don't rescan.
 - `DiscoverDetailViewController.swift`: page-sheet detail (title, cover, platform,
-  year, genre, developer/publisher, overview, metadata boxes) plus a `CHOOSE
+  year, genre, developer/publisher, overview, metadata boxes) plus a lazy
+  `SCREENSHOTS` horizontal strip above `CHOOSE VERSION`/Download & Import:
+  `DiscoverEnrichmentLoader.loadScreenshots(group:)` calls
+  `OnlineCoverManager.searchScreenshots(coverMatch:)`, which reuses the Libretro
+  filename match and builds `Named_Snaps` (in-game) + `Named_Titles` (title
+  screen) URLs; `MottoQuestforAdventure.gameplays` supplies its two gameplay JPGs.
+  `OnlineCoverManager`'s proxy now handles all three thumbnail categories with
+  jsDelivr→libretro.com fallback. Missing/failed screenshot URLs remove their
+  card; if none remain the section stays hidden. Then a `CHOOSE
   VERSION` list for duplicate groups: each `DiscoverVersionRow` shows filename/
   region tags, BEST MATCH tag on the default, format, size and path;
   tapping selects one.  `Download & Import` uses only the selected version.  Tapping it builds WebDAV
@@ -134,6 +142,10 @@ width-aware for four bars and RTL order maps Games↔Settings, Discover↔Import
 - Known limits: WebDAV scan is manual/on-first-tab-open + refresh (no background or
   scheduled rescan); metadata/cover matching is filename-based until import; no
   streaming (downloads first); unknown-platform disc files rely on folder aliases;
+  screenshot galleries are limited to Libretro's one in-game `Named_Snaps` + one
+  `Named_Titles` image (plus two Motto gameplay JPGs); SteamGridDB has no screenshot
+  type and MobyGames HTML returns Cloudflare 403 from this network, so multi-shot
+  galleries would need a keyed API (IGDB/RAWG/MobyGames API) if wanted later;
   scan caps may skip huge per-game-folder trees; `PurchaseManager.isMember` gating
   only exists in the existing Import flow; Discover reads configured services
   directly; duplicate grouping currently expects parenthesised region/rev tags and
