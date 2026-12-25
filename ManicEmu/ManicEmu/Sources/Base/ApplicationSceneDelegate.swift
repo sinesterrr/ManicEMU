@@ -48,6 +48,8 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
             let loadThenPresentHome = {
                 ResourcesKit.loadResources { isSuccess in
                     Database.setup {
+                        // Personal fork: apply Force iPhone rumble after Realm/Settings is ready and before any game core starts.
+                        manic_set_force_phone_rumble(Settings.defalut.getExtraBool(key: ExtraKey.forcePhoneRumble.rawValue) ?? false)
                         ThemeManager.shared.setup()
                         self.window?.rootViewController = HomeViewController()
                         self.window?.makeKeyAndVisible()

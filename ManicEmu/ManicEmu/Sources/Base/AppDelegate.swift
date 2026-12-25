@@ -96,8 +96,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Register emulator cores (tvOS only registers whitelisted systems)
         System.allCores.forEach { Delta.register($0) }
         
-        // Personal fork: Force iPhone rumble must be applied before any core creates controller haptic engines.
-        manic_set_force_phone_rumble(Settings.defalut.getExtraBool(key: ExtraKey.forcePhoneRumble.rawValue) ?? false)
 
         // Start game controller monitoring
         ExternalGameControllerManager.shared.startMonitoring()
