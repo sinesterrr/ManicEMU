@@ -7,6 +7,10 @@ on:
   workflow_run:
     workflows: ["Fork Build ManicEMU"]
     types: [completed]
+  workflow_dispatch:
+  schedule:
+    # Backup when workflow_run is not delivered for a GitHub-token dispatched retry.
+    - cron: '*/10 * * * *'
 
 concurrency:
   group: fork-build-retry
@@ -18,17 +22,34 @@ permissions:
 
 jobs:
   retry:
-    if: github.event.workflow_run.conclusion != 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Retry if the job never acquired a runner
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
+          if [ "$EVENT_NAME" != "workflow_run" ]; then
+            RUN_ID=""
+            SHA=""
+            while IFS=$'\t' read -r candidate_id candidate_sha; do
+              if [ -n "$candidate_id" ] && [ "$candidate_id" != "null" ]; then
+                RUN_ID="$candidate_id"
+                SHA="$candidate_sha"
+                break
+              fi
+            done < <(gh api "repos/$REPO/actions/runs?per_page=100" \
+              --jq '.workflow_runs[] | select(.name == "Fork Build ManicEMU" and .status == "completed" and .conclusion != "success") | [.id, .head_sha] | @tsv')
+            if [ -z "$RUN_ID" ]; then
+              echo "No unsuccessful Fork Build ManicEMU run found."
+              exit 0
+            fi
+          fi
           jobs="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100")"
           steps="$(jq '[.jobs[].steps | length] | add // 0' <<<"$jobs")"
           if [ "$steps" -ne 0 ]; then
