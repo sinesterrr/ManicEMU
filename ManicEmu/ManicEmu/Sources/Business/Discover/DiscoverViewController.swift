@@ -38,7 +38,8 @@ final class DiscoverViewController: BaseViewController {
     private var scanTask: Task<Void, Never>?
     private var isScanning = false
     private var hasLoadedOnce = false
-    private var truncatedScan = false
+    private var pendingScanGames: [DiscoverRemoteGame] = []
+    private var scanFlushWorkItem: DispatchWorkItem?
 
     private var enrichments: [String: DiscoverEnrichment] = [:]
     private var enrichmentQueue: [DiscoverGameGroup] = []
@@ -56,6 +57,7 @@ final class DiscoverViewController: BaseViewController {
 
     deinit {
         libraryToken?.invalidate()
+        scanFlushWorkItem?.cancel()
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -320,17 +322,19 @@ final class DiscoverViewController: BaseViewController {
 
     private func startScan(servers: [DiscoverServer]) {
         scanTask?.cancel()
+        scanFlushWorkItem?.cancel()
+        scanFlushWorkItem = nil
+        pendingScanGames.removeAll()
+        allGames = []
+        allGroups = []
+        consoleOptions = []
+        filteredGroups = []
         self.servers = servers
         selectedConsoleKey = nil
-        truncatedScan = false
         enrichmentQueue.removeAll()
         enrichmentQueuedIDs.removeAll()
 
         guard !servers.isEmpty else {
-            allGames = []
-            allGroups = []
-            consoleOptions = []
-            filteredGroups = []
             isScanning = false
             activityIndicator.stopAnimating()
             statusLabel.text = "No WebDAV servers"
@@ -363,15 +367,51 @@ final class DiscoverViewController: BaseViewController {
     private func handleScanProgress(_ progress: DiscoverScanProgress) {
         guard isScanning else { return }
         statusLabel.text = "Scanning WebDAV libraries · \(progress.gamesFound) games"
-        if allGames.isEmpty {
+        if !progress.newGames.isEmpty {
+            pendingScanGames.append(contentsOf: progress.newGames)
+            scheduleScanFlush()
+        }
+        if allGames.isEmpty && pendingScanGames.isEmpty {
             showEmptyState("Scanning your WebDAV games…\n\(progress.directoriesScanned) folders · \(progress.gamesFound) files found", scanning: true)
         }
     }
 
+    private func scheduleScanFlush() {
+        if pendingScanGames.count >= 160 {
+            flushScanBatch()
+            return
+        }
+        guard scanFlushWorkItem == nil else { return }
+        let item = DispatchWorkItem { [weak self] in
+            self?.flushScanBatch()
+        }
+        scanFlushWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: item)
+    }
+
+    private func flushScanBatch() {
+        scanFlushWorkItem?.cancel()
+        scanFlushWorkItem = nil
+        guard !pendingScanGames.isEmpty else { return }
+        let batch = pendingScanGames
+        pendingScanGames.removeAll(keepingCapacity: true)
+        allGames.append(contentsOf: batch)
+        allGroups = DiscoverGameGrouping.group(allGames)
+        reloadLibraryStatus(reload: false)
+        updateConsoleOptions()
+        if let selected = selectedConsoleKey, !consoleOptions.contains(where: { $0.id == selected }) {
+            selectedConsoleKey = nil
+        }
+        rebuildConsoleChips()
+        applyFilter()
+    }
+
     private func finishScan(_ result: DiscoverScanResult) {
+        scanFlushWorkItem?.cancel()
+        scanFlushWorkItem = nil
+        pendingScanGames.removeAll()
         isScanning = false
         activityIndicator.stopAnimating()
-        truncatedScan = result.truncated
         allGames = result.games
         allGroups = DiscoverGameGrouping.group(result.games)
         reloadLibraryStatus(reload: false)
@@ -385,13 +425,10 @@ final class DiscoverViewController: BaseViewController {
         if duplicateGroups > 0 {
             statusParts.append("\(duplicateGroups) duplicate group\(duplicateGroups == 1 ? "" : "s")")
         }
-        if truncatedScan { statusParts.append("partial scan") }
         statusLabel.text = statusParts.joined(separator: " · ")
         applyFilter()
         if !result.failedServers.isEmpty {
             UIView.makeToast(message: "Some WebDAV servers could not be scanned.")
-        } else if truncatedScan {
-            UIView.makeToast(message: "Some folders were skipped to keep the scan light.")
         }
     }
 

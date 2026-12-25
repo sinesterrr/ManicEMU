@@ -312,10 +312,6 @@ enum DiscoverArtwork {
 
 @MainActor
 enum DiscoverWebDAVScanner {
-    private static let maxDepth = 6
-    private static let maxDirectoriesPerServer = 700
-    private static let maxGamesPerServer = 8000
-
     private static let skippedDirectories: Set<String> = [
         "@eadir", "#recycle", "$recycle.bin", "system volume information",
         "bios", "firmware", "keys", "prod.keys", "saves", "save", "savestates",
@@ -339,7 +335,6 @@ enum DiscoverWebDAVScanner {
     static func scan(servers: [DiscoverServer],
                      progress: @escaping (DiscoverScanProgress) -> Void) async -> DiscoverScanResult {
         var allGames: [DiscoverRemoteGame] = []
-        var truncated = false
         var failed: [String] = []
         var directoriesTotal = 0
 
@@ -354,14 +349,9 @@ enum DiscoverWebDAVScanner {
             var visited = 0
             var seenPaths = Set<String>()
             var serverGames: [DiscoverRemoteGame] = []
-            var serverTruncated = false
 
             while !queue.isEmpty {
                 if Task.isCancelled { break }
-                if visited >= maxDirectoriesPerServer || serverGames.count >= maxGamesPerServer {
-                    serverTruncated = true
-                    break
-                }
                 let node = queue.removeFirst()
                 if !seenPaths.insert(node.path).inserted { continue }
                 visited += 1
@@ -376,7 +366,7 @@ enum DiscoverWebDAVScanner {
                         if name.isEmpty || name.hasPrefix(".") { continue }
                         if entry.isDirectory {
                             let lower = name.lowercased()
-                            if node.depth < maxDepth, !skippedDirectories.contains(lower) {
+                            if !skippedDirectories.contains(lower) {
                                 queue.append((entry.path, node.depth + 1))
                             }
                         } else {
@@ -388,27 +378,23 @@ enum DiscoverWebDAVScanner {
 
                     let parsed = gamesFrom(files: files, directoryPath: node.path, server: server)
                     serverGames.append(contentsOf: parsed)
-                    if serverGames.count > maxGamesPerServer {
-                        serverGames = Array(serverGames.prefix(maxGamesPerServer))
-                        serverTruncated = true
-                    }
 
                     progress(DiscoverScanProgress(serversDone: index,
                                                   serversTotal: servers.count,
                                                   currentServer: server.name,
                                                   directoriesScanned: directoriesTotal,
-                                                  gamesFound: allGames.count + serverGames.count))
+                                                  gamesFound: allGames.count + serverGames.count,
+                                                  newGames: parsed))
                 } catch {
                     Log.debug("[Discover] scan failed \(server.name) \(node.path): \(error)")
                     if node.depth == 0 { failed.append(server.name) }
                 }
             }
 
-            if serverTruncated { truncated = true }
             allGames.append(contentsOf: serverGames)
         }
 
-        return DiscoverScanResult(games: allGames, truncated: truncated, failedServers: failed)
+        return DiscoverScanResult(games: allGames, truncated: false, failedServers: failed)
     }
 
     private static func gamesFrom(files: [(name: String, path: String, size: Int64, ext: String)],

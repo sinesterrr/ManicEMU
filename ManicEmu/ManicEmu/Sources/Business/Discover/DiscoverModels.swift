@@ -195,6 +195,7 @@ struct DiscoverScanProgress {
     let currentServer: String
     let directoriesScanned: Int
     let gamesFound: Int
+    let newGames: [DiscoverRemoteGame]
 }
 
 struct DiscoverScanResult {

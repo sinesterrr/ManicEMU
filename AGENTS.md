@@ -88,11 +88,14 @@ width-aware for four bars and RTL order maps Games↔Settings, Discover↔Import
     in `Assets.xcassets/Cover/*_cover_v/h` via `GameCoverView.getPlatformImage`.
   - `DiscoverWebDAVScanner`: `@MainActor` sequential WebDAV scan using
     `WebDavKit.WebDAV.listFiles(atPath:)` over `ImportService` `.webdav` entries.
-    Limits: depth 6, 700 directories and 8000 games per server; skips hidden files
-    and BIOS/save/system-like folders; progress updates; `truncated`/failed server
-    reporting.  No ROM bytes downloaded during scan.  `download(game:server:)` fetches
-    all source files of a card (with WebDAV `authorizedRequest(path:method:.get)`)
-    into a temp directory and returns local URLs for `FilesImporter.importFiles`.
+    No directory/game/depth caps: scans every non-skipped folder; skips hidden files
+    and BIOS/save/system-like folders; emits each directory's parsed games through
+    `DiscoverScanProgress.newGames`.  `DiscoverViewController` buffers incoming
+    games and flushes every 160 games or 0.35 s, grouping and updating the grid
+    progressively so the first cards appear while the scan continues; the final
+    result replaces the streamed set.  No ROM bytes downloaded during scan.
+    `DiscoverWebDAVScanner.downloadRequests` builds WebDAV `authorizedRequest`
+    URLs/headers into a temp directory; Discover queues them through DownloadManager.
   - `DiscoverEnrichmentLoader`: metadata from bundled `GameMetadataKit.searchGameInfo`
     (by cleaned title, local SQLite) and one cover URL from
     `OnlineCoverManager.MatchOperation.searchCovers(..., persistentedTranslation:
