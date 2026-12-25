@@ -343,7 +343,8 @@ enum DiscoverEnrichmentLoader {
     static func load(game: DiscoverRemoteGame) async -> DiscoverEnrichment {
         async let metadata = loadMetadata(title: game.title)
         async let cover = loadCover(game: game)
-        return DiscoverEnrichment(metadata: await metadata, coverURL: await cover)
+        let values = await (metadata, cover)
+        return DiscoverEnrichment(metadata: values.0, coverURL: values.1)
     }
 
     private static func loadMetadata(title: String) async -> DiscoverMetadata? {
@@ -366,7 +367,7 @@ enum DiscoverEnrichmentLoader {
                                                   gameID: "discover:\(game.id)",
                                                   gameName: game.title,
                                                   fileExtension: game.fileExtension)
-        return await withCheckedContinuation { continuation in
+        return await withCheckedContinuation { (continuation: CheckedContinuation<URL?, Never>) in
             OnlineCoverManager.MatchOperation.searchCovers(coverMatch: match,
                                                             fetchOne: true,
                                                             persistentedTranslation: false,
