@@ -206,7 +206,8 @@ final class DiscoverGameCell: UICollectionViewCell {
                                   placeholder: placeholder,
                                   options: [
                                     .processor(DownsamplingImageProcessor(size: pixelSize)),
-                                    .transition(.fade(0.15))
+                                    .transition(.fade(0.15)),
+                                    .targetCache(DiscoverImageCache.shared)
                                   ])
         }
     }

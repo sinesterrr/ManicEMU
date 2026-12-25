@@ -356,7 +356,8 @@ final class DiscoverDetailViewController: BaseViewController {
                                   placeholder: placeholder,
                                   options: [
                                     .processor(DownsamplingImageProcessor(size: CGSize(width: 336, height: 420))),
-                                    .transition(.fade(0.15))
+                                    .transition(.fade(0.15)),
+                                    .targetCache(DiscoverImageCache.shared)
                                   ])
         }
         loadScreenshots()
@@ -404,7 +405,8 @@ final class DiscoverDetailViewController: BaseViewController {
             imageView.kf.setImage(with: url,
                                   options: [
                                     .processor(DownsamplingImageProcessor(size: CGSize(width: 480, height: 320))),
-                                    .transition(.fade(0.15))
+                                    .transition(.fade(0.15)),
+                                    .targetCache(DiscoverImageCache.shared)
                                   ]) { [weak self, weak card] result in
                 guard case .failure = result else { return }
                 DispatchQueue.main.async {

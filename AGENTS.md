@@ -100,9 +100,12 @@ width-aware for four bars and RTL order maps Games↔Settings, Discover↔Import
 - `DiscoverGameCell.swift`: cover, two-line title, platform/year/genre meta,
   `N versions` badge top-right for duplicate groups, green check bottom-right for
   owned titles; no server or console label overlays on the cover; Kingfisher
-  `DownsamplingImageProcessor`, lazy cover loading only when a cell is requested.
-  `DiscoverViewController.configureImageCacheIfNeeded()` caps Kingfisher disk cache
-  at 80 MB / memory at 24 MB.
+  `DownsamplingImageProcessor`, lazy cover loading only when a visible cell has
+  enrichment; `prepareForReuse` cancels the previous cover task.  All Discover cover
+  and screenshot loads pass `.targetCache(DiscoverImageCache.shared)`: a dedicated
+  `ImageCache(name: "DiscoverImages")` capped at **64 MB disk + 12 MB memory = 76 MB
+  max**, never mutating the app-wide Kingfisher cache.  Images are cached post-
+  downsampling only (no `.cacheOriginalImage`).
 - `DiscoverViewController.swift`: same dark Manic EMU theme (`R.Color`, `R.Font`,
   SnapKit); header with refresh button, CONSOLE chips only (`All consoles` + each
   available console with count and bundled brand-logo capsule or dot fallback; no
@@ -122,7 +125,9 @@ width-aware for four bars and RTL order maps Games↔Settings, Discover↔Import
   filename match and builds `Named_Snaps` (in-game) + `Named_Titles` (title
   screen) URLs; `MottoQuestforAdventure.gameplays` supplies its two gameplay JPGs.
   `OnlineCoverManager`'s proxy now handles all three thumbnail categories with
-  jsDelivr→libretro.com fallback. Missing/failed screenshot URLs remove their
+  jsDelivr→libretro.com fallback. Screenshot lookup starts only when the detail
+  sheet opens (never during grid scans), is processed/downsampled to 480×320, and
+  uses the dedicated Discover cache. Missing/failed screenshot URLs remove their
   card; if none remain the section stays hidden. Then a `CHOOSE
   VERSION` list for duplicate groups: each `DiscoverVersionRow` shows filename/
   region tags, BEST MATCH tag on the default, format, size and path;

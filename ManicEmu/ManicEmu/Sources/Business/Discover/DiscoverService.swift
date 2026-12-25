@@ -12,6 +12,17 @@ import RealmSwift
 import WebDavKit
 import Kingfisher
 
+/// Discover-only Kingfisher cache. Disk 64 MB + memory 12 MB = 76 MB max,
+/// safely under the 100 MB limit; does not touch the app-wide image cache.
+enum DiscoverImageCache {
+    static let shared: ImageCache = {
+        let cache = ImageCache(name: "DiscoverImages")
+        cache.diskStorage.config.sizeLimit = 64 * 1024 * 1024
+        cache.memoryStorage.config.totalCostLimit = 12 * 1024 * 1024
+        return cache
+    }()
+}
+
 // MARK: - Platform resolution
 
 enum DiscoverPlatformResolver {

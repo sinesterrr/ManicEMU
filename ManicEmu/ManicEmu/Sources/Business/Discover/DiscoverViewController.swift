@@ -7,7 +7,6 @@
 //
 
 import UIKit
-import Kingfisher
 import RealmSwift
 
 final class DiscoverViewController: BaseViewController {
@@ -45,13 +44,11 @@ final class DiscoverViewController: BaseViewController {
     private var enrichmentQueue: [DiscoverGameGroup] = []
     private var enrichmentQueuedIDs = Set<String>()
     private var enrichmentInFlight = Set<String>()
-    private var configuredImageCache = false
     private var librarySnapshot = DiscoverLibrarySnapshot(groupKeys: [], versionKeys: [])
     private var libraryToken: NotificationToken?
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        configureImageCacheIfNeeded()
         setupViews()
         updateItemSize()
         observeLibraryChanges()
@@ -101,14 +98,6 @@ final class DiscoverViewController: BaseViewController {
         if reload && changed && isViewLoaded {
             collectionView.reloadData()
         }
-    }
-
-    private func configureImageCacheIfNeeded() {
-        guard !configuredImageCache else { return }
-        configuredImageCache = true
-        let cache = KingfisherManager.shared.cache
-        cache.diskStorage.config.sizeLimit = 80 * 1024 * 1024
-        cache.memoryStorage.config.totalCostLimit = 24 * 1024 * 1024
     }
 
     private func configureSectionLabel(_ label: UILabel, text: String) {
