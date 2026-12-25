@@ -15,9 +15,6 @@ final class DiscoverGameCell: UICollectionViewCell {
     private let coverView = UIImageView()
     private let ownedBadge = UIImageView()
     private let topBadges = UIStackView()
-    private let badgeView = UIStackView()
-    private let badgeIcon = UIImageView()
-    private let badgeLabel = UILabel()
     private let versionBadgeView = UIStackView()
     private let versionBadgeIcon = UIImageView()
     private let versionBadgeLabel = UILabel()
@@ -64,24 +61,6 @@ final class DiscoverGameCell: UICollectionViewCell {
         topBadges.spacing = 4
         topBadges.isUserInteractionEnabled = false
         contentView.addSubview(topBadges)
-
-        configureBadgeStack(badgeView)
-        badgeIcon.image = UIImage(systemName: "icloud",
-                                  withConfiguration: UIImage.SymbolConfiguration(pointSize: 9, weight: .semibold))
-        badgeIcon.tintColor = .white
-        badgeIcon.contentMode = .scaleAspectFit
-        badgeIcon.snp.makeConstraints { make in
-            make.size.equalTo(CGSize(width: 10, height: 10))
-        }
-        badgeView.addArrangedSubview(badgeIcon)
-
-        badgeLabel.font = .systemFont(ofSize: 8.5, weight: .bold)
-        badgeLabel.textColor = .white
-        badgeLabel.lineBreakMode = .byTruncatingTail
-        badgeLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        badgeView.addArrangedSubview(badgeLabel)
-        badgeView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        topBadges.addArrangedSubview(badgeView)
 
         configureBadgeStack(versionBadgeView)
         versionBadgeIcon.image = UIImage(systemName: "square.stack.3d.up.fill",
@@ -140,8 +119,8 @@ final class DiscoverGameCell: UICollectionViewCell {
         }
         topBadges.snp.makeConstraints { make in
             make.top.equalToSuperview().offset(7)
-            make.leading.equalToSuperview().offset(7)
-            make.trailing.lessThanOrEqualToSuperview().offset(-7)
+            make.trailing.equalToSuperview().offset(-7)
+            make.leading.greaterThanOrEqualToSuperview().offset(7)
             make.height.equalTo(21)
         }
         ownedBadge.snp.makeConstraints { make in
@@ -189,7 +168,6 @@ final class DiscoverGameCell: UICollectionViewCell {
         titleLabel.text = nil
         metaLabel.text = nil
         platformLabel.text = nil
-        badgeLabel.text = nil
         versionBadgeLabel.text = nil
         versionBadgeView.isHidden = true
         ownedBadge.isHidden = true
@@ -199,7 +177,6 @@ final class DiscoverGameCell: UICollectionViewCell {
     func configure(group: DiscoverGameGroup, enrichment: DiscoverEnrichment?, coverSize: CGSize, isOwned: Bool) {
         representedGroupID = group.id
         titleLabel.text = group.title
-        badgeLabel.text = group.serverSummary
         versionBadgeLabel.text = "\(group.versionCount) versions"
         versionBadgeView.isHidden = !group.isDuplicateGroup
         ownedBadge.isHidden = !isOwned

@@ -176,13 +176,6 @@ final class DiscoverDetailViewController: BaseViewController {
         infoStack.addArrangedSubview(metaLine)
 
         if !group.isDuplicateGroup {
-            let serverLine = UILabel()
-            serverLine.text = group.representative.serverName
-            serverLine.font = .systemFont(ofSize: sizeScaled(11), weight: .semibold)
-            serverLine.textColor = R.Color.LabelSecondary
-            serverLine.numberOfLines = 1
-            infoStack.addArrangedSubview(serverLine)
-
             let pathLine = UILabel()
             pathLine.text = group.relativePath
             pathLine.font = .systemFont(ofSize: sizeScaled(10))
@@ -254,10 +247,8 @@ final class DiscoverDetailViewController: BaseViewController {
             contentStack.addArrangedSubview(versionsStack)
 
             for (index, version) in group.versions.enumerated() {
-                let serverName = serversByID[version.serverID]?.name ?? version.serverName
                 let versionOwned = ownedVersionIDs.contains(version.id) || (isInLibrary && group.versions.count == 1)
                 let row = DiscoverVersionRow(version: version,
-                                             serverName: serverName,
                                              isBestMatch: index == 0,
                                              isOwned: versionOwned,
                                              fileExtension: version.fileExtension,
@@ -384,7 +375,6 @@ private final class DiscoverVersionRow: UIControl {
     private let pathLabel = UILabel()
 
     init(version: DiscoverRemoteGame,
-         serverName: String,
          isBestMatch: Bool,
          isOwned: Bool,
          fileExtension: String,
@@ -467,7 +457,7 @@ private final class DiscoverVersionRow: UIControl {
         }
 
         let extText = fileExtension.isEmpty ? "ROM" : fileExtension.uppercased()
-        detailLabel.text = "\(serverName) · \(extText) · \(fileSizeText)"
+        detailLabel.text = "\(extText) · \(fileSizeText)"
         detailLabel.font = .systemFont(ofSize: sizeScaled(10.5), weight: .medium)
         detailLabel.textColor = R.Color.LabelSecondary
         detailLabel.numberOfLines = 1

@@ -15,9 +15,6 @@ final class DiscoverViewController: BaseViewController {
     private let titleLabel = UILabel()
     private let statusLabel = UILabel()
     private let refreshButton = UIButton(type: .system)
-    private let serverLabel = UILabel()
-    private let serverScrollView = UIScrollView()
-    private let serverStackView = UIStackView()
     private let consoleLabel = UILabel()
     private let consoleScrollView = UIScrollView()
     private let consoleStackView = UIStackView()
@@ -38,7 +35,6 @@ final class DiscoverViewController: BaseViewController {
     private var allGroups: [DiscoverGameGroup] = []
     private var filteredGroups: [DiscoverGameGroup] = []
     private var consoleOptions: [DiscoverConsoleOption] = []
-    private var selectedServerID: Int?
     private var selectedConsoleKey: String?
     private var scanTask: Task<Void, Never>?
     private var isScanning = false
@@ -170,10 +166,6 @@ final class DiscoverViewController: BaseViewController {
         }, for: .touchUpInside)
         view.addSubview(refreshButton)
 
-        configureSectionLabel(serverLabel, text: "SERVER")
-        view.addSubview(serverLabel)
-        configureHorizontalScroller(serverScrollView, stackView: serverStackView)
-
         configureSectionLabel(consoleLabel, text: "CONSOLE")
         view.addSubview(consoleLabel)
         configureHorizontalScroller(consoleScrollView, stackView: consoleStackView)
@@ -258,25 +250,8 @@ final class DiscoverViewController: BaseViewController {
             make.leading.equalToSuperview().offset(R.Size.ContentSpaceLarge)
             make.trailing.lessThanOrEqualTo(refreshButton.snp.leading).offset(-8)
         }
-        serverLabel.snp.makeConstraints { make in
-            make.top.equalTo(statusLabel.snp.bottom).offset(11)
-            make.leading.equalToSuperview().offset(R.Size.ContentSpaceLarge)
-            make.trailing.lessThanOrEqualToSuperview().offset(-R.Size.ContentSpaceLarge)
-        }
-        serverScrollView.snp.makeConstraints { make in
-            make.top.equalTo(serverLabel.snp.bottom).offset(6)
-            make.leading.trailing.equalToSuperview()
-            make.height.equalTo(32)
-        }
-        serverStackView.snp.makeConstraints { make in
-            make.leading.equalTo(serverScrollView.contentLayoutGuide.snp.leading).offset(R.Size.ContentSpaceLarge)
-            make.trailing.equalTo(serverScrollView.contentLayoutGuide.snp.trailing).offset(-R.Size.ContentSpaceLarge)
-            make.top.equalTo(serverScrollView.contentLayoutGuide.snp.top)
-            make.bottom.equalTo(serverScrollView.contentLayoutGuide.snp.bottom)
-            make.height.equalTo(serverScrollView.frameLayoutGuide.snp.height)
-        }
         consoleLabel.snp.makeConstraints { make in
-            make.top.equalTo(serverScrollView.snp.bottom).offset(8)
+            make.top.equalTo(statusLabel.snp.bottom).offset(11)
             make.leading.equalToSuperview().offset(R.Size.ContentSpaceLarge)
             make.trailing.lessThanOrEqualToSuperview().offset(-R.Size.ContentSpaceLarge)
         }
@@ -318,7 +293,6 @@ final class DiscoverViewController: BaseViewController {
             make.centerX.equalToSuperview()
             make.top.equalTo(emptyLabel.snp.bottom).offset(12)
         }
-        rebuildServerChips()
         rebuildConsoleChips()
     }
 
@@ -358,7 +332,6 @@ final class DiscoverViewController: BaseViewController {
     private func startScan(servers: [DiscoverServer]) {
         scanTask?.cancel()
         self.servers = servers
-        selectedServerID = nil
         selectedConsoleKey = nil
         truncatedScan = false
         enrichmentQueue.removeAll()
@@ -372,15 +345,13 @@ final class DiscoverViewController: BaseViewController {
             isScanning = false
             activityIndicator.stopAnimating()
             statusLabel.text = "No WebDAV servers"
-            rebuildServerChips()
             rebuildConsoleChips()
             applyFilter()
             return
         }
 
         isScanning = true
-        statusLabel.text = "Scanning \(servers.count) server\(servers.count == 1 ? "" : "s")…"
-        rebuildServerChips()
+        statusLabel.text = "Scanning WebDAV libraries…"
         applyFilter()
         if allGames.isEmpty {
             showEmptyState("Scanning your WebDAV servers…", scanning: true)
@@ -402,8 +373,7 @@ final class DiscoverViewController: BaseViewController {
 
     private func handleScanProgress(_ progress: DiscoverScanProgress) {
         guard isScanning else { return }
-        let serverIndex = min(progress.serversDone + 1, max(1, progress.serversTotal))
-        statusLabel.text = "Scanning \(serverIndex)/\(max(1, progress.serversTotal)) · \(progress.currentServer) · \(progress.gamesFound) games"
+        statusLabel.text = "Scanning WebDAV libraries · \(progress.gamesFound) games"
         if allGames.isEmpty {
             showEmptyState("Scanning your WebDAV games…\n\(progress.directoriesScanned) folders · \(progress.gamesFound) files found", scanning: true)
         }
@@ -417,16 +387,11 @@ final class DiscoverViewController: BaseViewController {
         allGroups = DiscoverGameGrouping.group(result.games)
         reloadLibraryStatus(reload: false)
         updateConsoleOptions()
-        if let selected = selectedServerID, !servers.contains(where: { $0.id == selected }) {
-            selectedServerID = nil
-        }
         if let selected = selectedConsoleKey, !consoleOptions.contains(where: { $0.id == selected }) {
             selectedConsoleKey = nil
         }
-        rebuildServerChips()
         rebuildConsoleChips()
-        var statusParts = ["\(servers.count) server\(servers.count == 1 ? "" : "s")",
-                           "\(allGroups.count) game\(allGroups.count == 1 ? "" : "s")"]
+        var statusParts = ["\(allGroups.count) game\(allGroups.count == 1 ? "" : "s")"]
         let duplicateGroups = allGroups.filter(\.isDuplicateGroup).count
         if duplicateGroups > 0 {
             statusParts.append("\(duplicateGroups) duplicate group\(duplicateGroups == 1 ? "" : "s")")
@@ -435,33 +400,13 @@ final class DiscoverViewController: BaseViewController {
         statusLabel.text = statusParts.joined(separator: " · ")
         applyFilter()
         if !result.failedServers.isEmpty {
-            UIView.makeToast(message: "Could not scan: \(result.failedServers.joined(separator: ", "))")
+            UIView.makeToast(message: "Some WebDAV servers could not be scanned.")
         } else if truncatedScan {
             UIView.makeToast(message: "Some folders were skipped to keep the scan light.")
         }
     }
 
-    // MARK: - Server/console chips and filtering
-
-    private func rebuildServerChips() {
-        serverStackView.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        let isEmpty = servers.isEmpty
-        serverLabel.isHidden = isEmpty
-        serverScrollView.isHidden = isEmpty
-        for server in servers {
-            let count = allGroups.reduce(0) { partial, group in
-                partial + (group.versions.contains(where: { $0.serverID == server.id }) ? 1 : 0)
-            }
-            let chip = DiscoverChip(title: "\(server.name) \(count)", image: nil, selected: selectedServerID == server.id)
-            chip.addAction(UIAction { [weak self] _ in
-                guard let self else { return }
-                self.selectedServerID = self.selectedServerID == server.id ? nil : server.id
-                self.rebuildServerChips()
-                self.applyFilter()
-            }, for: .touchUpInside)
-            serverStackView.addArrangedSubview(chip)
-        }
-    }
+    // MARK: - Console chips and filtering
 
     private func updateConsoleOptions() {
         var bucket: [String: (title: String, gameType: GameType?, count: Int)] = [:]
@@ -522,11 +467,6 @@ final class DiscoverViewController: BaseViewController {
     private func applyFilter() {
         let query = (searchField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         var filtered = allGroups
-        if let selectedServerID {
-            filtered = filtered.filter { group in
-                group.versions.contains(where: { $0.serverID == selectedServerID })
-            }
-        }
         if let selectedConsoleKey {
             filtered = filtered.filter { $0.consoleKey == selectedConsoleKey }
         }

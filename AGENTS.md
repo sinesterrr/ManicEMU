@@ -97,18 +97,19 @@ width-aware for four bars and RTL order maps Games↔Settings, Discover↔Import
     (by cleaned title, local SQLite) and one cover URL from
     `OnlineCoverManager.MatchOperation.searchCovers(..., persistentedTranslation:
     false)`; flash covers are skipped to avoid touching Realm off-main.
-- `DiscoverGameCell.swift`: two-line title, platform/year/genre meta, server summary
-  badge, `N versions` badge for duplicate groups, 5:4 cover; Kingfisher
+- `DiscoverGameCell.swift`: cover, two-line title, platform/year/genre meta,
+  `N versions` badge top-right for duplicate groups, green check bottom-right for
+  owned titles; no server or console label overlays on the cover; Kingfisher
   `DownsamplingImageProcessor`, lazy cover loading only when a cell is requested.
   `DiscoverViewController.configureImageCacheIfNeeded()` caps Kingfisher disk cache
   at 80 MB / memory at 24 MB.
 - `DiscoverViewController.swift`: same dark Manic EMU theme (`R.Color`, `R.Font`,
-  SnapKit); header with refresh button, SERVER chips (only actual WebDAV services;
-  no "All servers" chip; tapping active server toggles it off), CONSOLE chips
-  (`All consoles` + each available console with count and bundled brand-logo
-  capsule), search field, 2-column phone grid (4 columns on iPad/width > 600),
+  SnapKit); header with refresh button, CONSOLE chips only (`All consoles` + each
+  available console with count and bundled brand-logo capsule or dot fallback; no
+  server filter section), search field, 2-column phone grid (4 columns on iPad/width > 600),
   empty/scanning states, focusable cells/collection for FocusKit.  Tapping a card
-  opens its grouped versions; searches match titles, versions, paths and servers.
+  opens its grouped versions; searches match titles, versions and paths.  Server
+  names are not displayed in cards, status text, detail rows or Active Downloads.
   Metadata/cover lookups are grouped and queued with max 3 in flight and cache in
   `enrichments`; only visible cards request them.  `refreshIfNeeded()` is called
   from `HomeViewController` when the Discover tab is selected and compares server
@@ -116,7 +117,7 @@ width-aware for four bars and RTL order maps Games↔Settings, Discover↔Import
 - `DiscoverDetailViewController.swift`: page-sheet detail (title, cover, platform,
   year, genre, developer/publisher, overview, metadata boxes) plus a `CHOOSE
   VERSION` list for duplicate groups: each `DiscoverVersionRow` shows filename/
-  region tags, BEST MATCH tag on the default, server name, format, size and path;
+  region tags, BEST MATCH tag on the default, format, size and path;
   tapping selects one.  `Download & Import` uses only the selected version.  Tapping it builds WebDAV
   authorized URLs/headers (`DiscoverWebDAVScanner.downloadRequests`), queues them
   through the shared `DownloadManager` so the files appear in Active Downloads and
