@@ -96,7 +96,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Register emulator cores (tvOS only registers whitelisted systems)
         System.allCores.forEach { Delta.register($0) }
         
-
         // Start game controller monitoring
         ExternalGameControllerManager.shared.startMonitoring()
         
