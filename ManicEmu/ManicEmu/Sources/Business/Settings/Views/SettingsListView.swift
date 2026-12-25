@@ -557,7 +557,7 @@ class SettingsListView: BaseView {
                         case .forcePhoneRumble:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
                             Settings.defalut.updateExtra(key: ExtraKey.forcePhoneRumble.rawValue, value: value)
-                            manic_set_force_phone_rumble(value)
+                            manic_set_force_phone_rumble(value ?? false)
                             
                         case .appearance:
                             if let index = subActions?.extraValue as? Int {

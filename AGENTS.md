@@ -73,7 +73,9 @@ global setting **Settings → Advanced → Force iPhone rumble** (stored as
     assets and Watch app files; Xcode's `Verify LFS` build phase fails on pointers);
   - edits `Config-Base.xcconfig` for the runner version (not committed to main);
   - runs `xcodebuild archive` for scheme `ManicEmuSideload`, configuration
-    `SideloadRelease`, generic iOS destination, with
+    `SideloadRelease`, generic iOS destination (do NOT pass `-sdk iphoneos`: the
+    R.swift build plugin then fails with `Unable to resolve module dependency:
+    'RswiftResources'`), with
     `CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
     DEVELOPMENT_TEAM="" PROVISIONING_PROFILE_SPECIFIER=""`,
     `-skipPackagePluginValidation -skipMacroValidation` (R.swift plugin);
@@ -123,7 +125,15 @@ global setting **Settings → Advanced → Force iPhone rumble** (stored as
   `sidestore` branch app source, new combination-source deploy key, and central
   `merge_sources.py` entry.  First fork build not yet run at the time of writing; no
   `fork-v` release yet; combined source hides Manic EMU until a version exists.
-  Update this section after the first build/release and owner testing.
+  Attempt 1 (`51663611637`, `383d36a`) failed in `xcodebuild archive` because
+  `-sdk iphoneos` broke R.swift/RswiftResources; fixed in `d61aa33`.  Attempt 2
+  (`51666746666`, `d61aa33`) reached Swift compile and failed on
+  `SettingsListView.swift:560` (optional `Bool?` passed to
+  `manic_set_force_phone_rumble`); fixed to `value ?? false`.  Fork Sync Upstream
+  had not fired on its 6-hour schedule at that point; a manual dispatch
+  (`51718110058`) was queued and upstream main (`3a65aa1`) was already contained
+  in fork main (no upstream changes to merge).  Update this section after the next
+  build/release and owner testing.
 
 ## Validation notes
 
