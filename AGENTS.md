@@ -117,9 +117,16 @@ width-aware for four bars and RTL order maps Games↔Settings, Discover↔Import
   year, genre, developer/publisher, overview, metadata boxes) plus a `CHOOSE
   VERSION` list for duplicate groups: each `DiscoverVersionRow` shows filename/
   region tags, BEST MATCH tag on the default, server name, format, size and path;
-  tapping selects one.  `Download & Import` uses only the selected version; download
-  runs in `DiscoverViewController`, dismisses the sheet, calls
-  `FilesImporter.importFiles` with the temp URLs and cleans up.
+  tapping selects one.  `Download & Import` uses only the selected version.  Tapping it builds WebDAV
+  authorized URLs/headers (`DiscoverWebDAVScanner.downloadRequests`), queues them
+  through the shared `DownloadManager` so the files appear in Active Downloads and
+  are imported automatically by DownloadManager's completion handler, dismisses the
+  sheet and shows an `Added to active downloads.` toast.  Existing active task URLs
+  are not queued twice.  `DiscoverLibraryIndex.snapshot()` scans non-deleted library
+  `Game` rows on the main thread into title+console group keys and filename+console
+  version keys; cards show a green checkmark overlay, the detail header/version rows
+  show `In Library`/`IN LIBRARY`, and the Download button is disabled (`✓ In Library`)
+  for owned titles.  Discover observes Realm `Game` changes to refresh checkmarks.
 - Files are in the Xcode group `Business/Discover` and all seven app targets
   (Simulator, Sideload, Release, Debug, SideloadWithWatch, TV, TVSideload).
 - No new localization keys: Discover UI strings are English literals in this fork.
@@ -225,7 +232,13 @@ width-aware for four bars and RTL order maps Games↔Settings, Discover↔Import
   lists Manic EMU 2.1.3.
 - `47cf835f` adds duplicate version grouping, per-version chooser in the detail
   sheet, console filter chips with bundled `GameType.brandImage` logos, and removes
-  the `All servers` chip; build run `51786242715` queued at 12:37 UTC.
+  the `All servers` chip.  Build run `51786242715` was cancelled intentionally at
+  the owner's request to stop iterative publishing; Fork Build, Fork Build Retry
+  and Fork Sync Upstream workflows were disabled manually.
+- Local commit `1f9696ab` finalizes console-logo/dot fallback chips, active-download
+  queue integration and library checkmarks/no-redownload detail state; not pushed
+  or published yet.  When approved, re-enable workflows, push, and dispatch exactly
+  one build.
 
 ## Validation notes
 
