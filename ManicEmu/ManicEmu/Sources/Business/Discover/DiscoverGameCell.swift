@@ -13,6 +13,7 @@ final class DiscoverGameCell: UICollectionViewCell {
     static let reuseIdentifier = "DiscoverGameCell"
 
     private let coverView = UIImageView()
+    private let ownedBadge = UIImageView()
     private let topBadges = UIStackView()
     private let badgeView = UIStackView()
     private let badgeIcon = UIImageView()
@@ -45,6 +46,18 @@ final class DiscoverGameCell: UICollectionViewCell {
         coverView.layer.borderWidth = 1
         coverView.layer.borderColor = R.Color.Border.cgColor
         contentView.addSubview(coverView)
+
+        ownedBadge.image = UIImage(systemName: "checkmark.circle.fill",
+                                   withConfiguration: UIImage.SymbolConfiguration(pointSize: 21, weight: .bold))
+        ownedBadge.tintColor = .systemGreen
+        ownedBadge.contentMode = .scaleAspectFit
+        ownedBadge.layer.shadowColor = UIColor.black.cgColor
+        ownedBadge.layer.shadowOpacity = 0.55
+        ownedBadge.layer.shadowRadius = 3
+        ownedBadge.layer.shadowOffset = CGSize(width: 0, height: 1)
+        ownedBadge.isHidden = true
+        ownedBadge.isUserInteractionEnabled = false
+        contentView.addSubview(ownedBadge)
 
         topBadges.axis = .horizontal
         topBadges.alignment = .fill
@@ -131,6 +144,11 @@ final class DiscoverGameCell: UICollectionViewCell {
             make.trailing.lessThanOrEqualToSuperview().offset(-7)
             make.height.equalTo(21)
         }
+        ownedBadge.snp.makeConstraints { make in
+            make.trailing.equalToSuperview().offset(-6)
+            make.bottom.equalTo(coverView.snp.bottom).offset(-6)
+            make.size.equalTo(CGSize(width: 24, height: 24))
+        }
         titleLabel.snp.makeConstraints { make in
             make.top.equalTo(coverView.snp.bottom).offset(7)
             make.leading.trailing.equalToSuperview().inset(1)
@@ -174,15 +192,18 @@ final class DiscoverGameCell: UICollectionViewCell {
         badgeLabel.text = nil
         versionBadgeLabel.text = nil
         versionBadgeView.isHidden = true
+        ownedBadge.isHidden = true
         onFocusConfirm = nil
     }
 
-    func configure(group: DiscoverGameGroup, enrichment: DiscoverEnrichment?, coverSize: CGSize) {
+    func configure(group: DiscoverGameGroup, enrichment: DiscoverEnrichment?, coverSize: CGSize, isOwned: Bool) {
         representedGroupID = group.id
         titleLabel.text = group.title
         badgeLabel.text = group.serverSummary
         versionBadgeLabel.text = "\(group.versionCount) versions"
         versionBadgeView.isHidden = !group.isDuplicateGroup
+        ownedBadge.isHidden = !isOwned
+        accessibilityLabel = isOwned ? "\(group.title), in library" : group.title
 
         let platform = (enrichment?.metadata?.platform.isEmpty == false) ? enrichment!.metadata!.platform : group.platformName
         platformLabel.text = platform.isEmpty ? "ROM" : platform.uppercased()

@@ -8,6 +8,7 @@
 
 import UIKit
 import Kingfisher
+import RealmSwift
 
 final class DiscoverViewController: BaseViewController {
     private let eyebrowLabel = UILabel()
@@ -49,17 +50,25 @@ final class DiscoverViewController: BaseViewController {
     private var enrichmentQueuedIDs = Set<String>()
     private var enrichmentInFlight = Set<String>()
     private var configuredImageCache = false
+    private var librarySnapshot = DiscoverLibrarySnapshot(groupKeys: [], versionKeys: [])
+    private var libraryToken: NotificationToken?
 
     override func viewDidLoad() {
         super.viewDidLoad()
         configureImageCacheIfNeeded()
         setupViews()
         updateItemSize()
+        observeLibraryChanges()
+    }
+
+    deinit {
+        libraryToken?.invalidate()
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         refreshIfNeeded()
+        reloadLibraryStatus()
     }
 
     override func viewDidLayoutSubviews() {
@@ -77,6 +86,25 @@ final class DiscoverViewController: BaseViewController {
         hasLoadedOnce = true
         lastServers = snapshot
         startScan(servers: snapshot)
+    }
+
+    private func observeLibraryChanges() {
+        libraryToken?.invalidate()
+        libraryToken = Database.realm.objects(Game.self).observe { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self, self.isViewLoaded else { return }
+                self.reloadLibraryStatus()
+            }
+        }
+    }
+
+    private func reloadLibraryStatus(reload: Bool = true) {
+        let snapshot = DiscoverLibraryIndex.snapshot()
+        let changed = snapshot.groupKeys != librarySnapshot.groupKeys || snapshot.versionKeys != librarySnapshot.versionKeys
+        librarySnapshot = snapshot
+        if reload && changed && isViewLoaded {
+            collectionView.reloadData()
+        }
     }
 
     private func configureImageCacheIfNeeded() {
@@ -387,6 +415,7 @@ final class DiscoverViewController: BaseViewController {
         truncatedScan = result.truncated
         allGames = result.games
         allGroups = DiscoverGameGrouping.group(result.games)
+        reloadLibraryStatus(reload: false)
         updateConsoleOptions()
         if let selected = selectedServerID, !servers.contains(where: { $0.id == selected }) {
             selectedServerID = nil
@@ -472,7 +501,10 @@ final class DiscoverViewController: BaseViewController {
 
         for option in consoleOptions {
             let badge = option.gameType.flatMap { DiscoverArtwork.consoleBadge(for: $0) }
-            let chip = DiscoverChip(title: "\(option.title) \(option.count)", image: badge, selected: selectedConsoleKey == option.id)
+            let chip = DiscoverChip(title: "\(option.title) \(option.count)",
+                                    image: badge,
+                                    selected: selectedConsoleKey == option.id,
+                                    fallbackDot: true)
             chip.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
                 self.selectedConsoleKey = option.id
@@ -574,44 +606,45 @@ final class DiscoverViewController: BaseViewController {
         guard let group = filteredGroups.first(where: { $0.id == groupID }) else { return }
         for cell in collectionView.visibleCells {
             guard let gameCell = cell as? DiscoverGameCell, gameCell.representedGroupID == groupID else { continue }
-            gameCell.configure(group: group, enrichment: enrichments[groupID], coverSize: coverSize())
+            gameCell.configure(group: group,
+                               enrichment: enrichments[groupID],
+                               coverSize: coverSize(),
+                               isOwned: librarySnapshot.contains(group: group))
         }
     }
 
     // MARK: - Detail / import
 
     private func openDetail(for group: DiscoverGameGroup) {
+        reloadLibraryStatus(reload: false)
         requestEnrichmentIfNeeded(for: group)
-        let detail = DiscoverDetailViewController(group: group, servers: servers, enrichment: enrichments[group.id])
+        let ownedVersionIDs = Set(group.versions.filter { librarySnapshot.contains(version: $0) }.map(\.id))
+        let detail = DiscoverDetailViewController(group: group,
+                                                  servers: servers,
+                                                  enrichment: enrichments[group.id],
+                                                  isInLibrary: librarySnapshot.contains(group: group),
+                                                  ownedVersionIDs: ownedVersionIDs)
         detail.onDownload = { [weak self] version, server, presenter in
-            self?.downloadAndImport(game: version, server: server, presenter: presenter)
+            self?.enqueueDownload(game: version, server: server, presenter: presenter)
         }
         present(detail, animated: true)
     }
 
-    private func downloadAndImport(game: DiscoverRemoteGame, server: DiscoverServer, presenter: UIViewController) {
-        UIView.makeLoading()
-        Task {
-            do {
-                let urls = try await DiscoverWebDAVScanner.download(game: game, server: server)
-                await MainActor.run { [weak self] in
-                    UIView.hideLoading()
-                    presenter.dismiss(animated: true) { [weak self] in
-                        guard let self else { return }
-                        let directory = urls.first?.deletingLastPathComponent()
-                        FilesImporter.importFiles(urls: urls, in: self.hostingWindowScene) {
-                            if let directory {
-                                try? FileManager.default.removeItem(at: directory)
-                            }
-                        }
-                    }
-                }
-            } catch {
-                await MainActor.run {
-                    UIView.hideLoading()
-                    UIView.makeToast(message: error.localizedDescription)
-                }
+    /// Uses the shared DownloadManager so files appear in Active Downloads and import automatically on completion.
+    private func enqueueDownload(game: DiscoverRemoteGame, server: DiscoverServer, presenter: UIViewController) {
+        do {
+            let requests = try DiscoverWebDAVScanner.downloadRequests(game: game, server: server)
+            let activeTasks = DownloadManager.shared.sessionManager.tasks
+            if requests.urls.contains(where: { url in activeTasks.contains(where: { $0.url == url }) }) {
+                presenter.dismiss(animated: true)
+                UIView.makeToast(message: "Already in active downloads.")
+                return
             }
+            DownloadManager.shared.downloads(urls: requests.urls, fileNames: requests.fileNames, headers: requests.headers)
+            presenter.dismiss(animated: true)
+            UIView.makeToast(message: "Added to active downloads.")
+        } catch {
+            UIView.makeToast(message: error.localizedDescription)
         }
     }
 }
@@ -626,7 +659,10 @@ extension DiscoverViewController: UICollectionViewDataSource, UICollectionViewDe
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let group = filteredGroups[indexPath.item]
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: DiscoverGameCell.reuseIdentifier, for: indexPath) as! DiscoverGameCell
-        cell.configure(group: group, enrichment: enrichments[group.id], coverSize: coverSize())
+        cell.configure(group: group,
+                       enrichment: enrichments[group.id],
+                       coverSize: coverSize(),
+                       isOwned: librarySnapshot.contains(group: group))
         cell.isFocusable = true
         cell.focusEffectStyle = .roundCorner
         cell.onFocusConfirm = { [weak self] in
@@ -656,12 +692,15 @@ extension DiscoverViewController: UITextFieldDelegate {
 private final class DiscoverChip: UIControl {
     private let stackView = UIStackView()
     private let logoView = UIImageView()
+    private let dotView = UIView()
     private let titleLabel = UILabel()
     private let logoSize = CGSize(width: 48, height: 20)
     private let hasLogo: Bool
+    private let hasDot: Bool
 
-    init(title: String, image: UIImage?, selected: Bool) {
+    init(title: String, image: UIImage?, selected: Bool, fallbackDot: Bool = false) {
         hasLogo = image != nil
+        hasDot = image == nil && fallbackDot
         super.init(frame: .zero)
         layer.cornerRadius = 16
         layer.borderWidth = 1
@@ -685,6 +724,13 @@ private final class DiscoverChip: UIControl {
                 make.width.equalTo(logoSize.width)
                 make.height.equalTo(logoSize.height)
             }
+        } else if hasDot {
+            dotView.layer.cornerRadius = 3
+            dotView.isUserInteractionEnabled = false
+            stackView.addArrangedSubview(dotView)
+            dotView.snp.makeConstraints { make in
+                make.width.height.equalTo(6)
+            }
         }
 
         titleLabel.text = title
@@ -706,9 +752,16 @@ private final class DiscoverChip: UIControl {
     }
 
     override var intrinsicContentSize: CGSize {
-        let logoWidth = hasLogo ? logoSize.width + stackView.spacing : 0
+        let leadingWidth: CGFloat
+        if hasLogo {
+            leadingWidth = logoSize.width + stackView.spacing
+        } else if hasDot {
+            leadingWidth = 6 + stackView.spacing
+        } else {
+            leadingWidth = 0
+        }
         let textWidth = ceil(titleLabel.intrinsicContentSize.width)
-        return CGSize(width: 20 + logoWidth + textWidth, height: 32)
+        return CGSize(width: 20 + leadingWidth + textWidth, height: 32)
     }
 
     private func applyAppearance(selected: Bool) {
@@ -716,6 +769,9 @@ private final class DiscoverChip: UIControl {
         layer.borderWidth = selected ? 0 : 1
         layer.borderColor = R.Color.Border.cgColor
         titleLabel.textColor = selected ? .white : R.Color.LabelSecondary
+        if hasDot {
+            dotView.backgroundColor = selected ? .white : R.Color.LabelSecondary
+        }
         accessibilityLabel = titleLabel.text
         var traits: UIAccessibilityTraits = .button
         if selected { traits.insert(.selected) }

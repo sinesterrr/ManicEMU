@@ -100,11 +100,15 @@ enum DiscoverPlatformResolver {
 
     static func cleanTitle(from fileName: String) -> String {
         let base = (fileName as NSString).deletingPathExtension
-        var title = base.replacingOccurrences(of: "_", with: " ")
-        title = title.replacingOccurrences(of: #"\s*[\(\[][^)\]]*[\)\]]"#, with: "", options: .regularExpression)
+        return cleanTitleString(base)
+    }
+
+    static func cleanTitleString(_ raw: String) -> String {
+        var title = raw.replacingOccurrences(of: "_", with: " ")
+        title = title.replacingOccurrences(of: #"\s*[\(\[][^\)\]]*[\)\]]"#, with: "", options: .regularExpression)
         title = title.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
         title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return title.isEmpty ? base : title
+        return title.isEmpty ? raw : title
     }
 }
 
@@ -217,6 +221,47 @@ enum DiscoverGameGrouping {
             if titleOrder != .orderedSame { return titleOrder == .orderedAscending }
             return lhs.consoleTitle.localizedCaseInsensitiveCompare(rhs.consoleTitle) == .orderedAscending
         }
+    }
+}
+
+// MARK: - Existing library ownership
+
+enum DiscoverLibraryIndex {
+    /// Snapshot existing non-deleted library titles/versions for checkmarks and duplicate-download prevention.
+    /// Must be called on the main thread.
+    static func snapshot() -> DiscoverLibrarySnapshot {
+        let games = Database.realm.objects(Game.self).where { !$0.isDeleted }
+        var groupKeys = Set<String>()
+        var versionKeys = Set<String>()
+        for game in games {
+            guard let consoleKey = consoleKey(for: game) else { continue }
+            var names: [String] = []
+            let originalName = game.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !originalName.isEmpty { names.append(originalName) }
+            if let alias = game.aliasName?.trimmingCharacters(in: .whitespacesAndNewlines), !alias.isEmpty {
+                names.append(alias)
+            }
+            for name in names {
+                let cleaned = DiscoverPlatformResolver.cleanTitleString(name)
+                let groupKey = "\(DiscoverPlatformResolver.groupingTitleKey(from: cleaned))|\(consoleKey)"
+                groupKeys.insert(groupKey)
+                let versionKey = "\(DiscoverPlatformResolver.groupingTitleKey(from: name))|\(consoleKey)"
+                versionKeys.insert(versionKey)
+            }
+        }
+        return DiscoverLibrarySnapshot(groupKeys: groupKeys, versionKeys: versionKeys)
+    }
+
+    private static func consoleKey(for game: Game) -> String? {
+        if game.gameType.rawValue != GameType.unknown.rawValue && game.gameType.rawValue != GameType.notSupport.rawValue {
+            return "type:\(game.gameType.rawValue)"
+        }
+        if let resolved = DiscoverPlatformResolver.resolve(fileName: game.fileName, remotePath: game.fileName),
+           resolved.gameType.rawValue != GameType.unknown.rawValue,
+           resolved.gameType.rawValue != GameType.notSupport.rawValue {
+            return "type:\(resolved.gameType.rawValue)"
+        }
+        return nil
     }
 }
 
@@ -434,36 +479,22 @@ enum DiscoverWebDAVScanner {
                                   fileSize: size)
     }
 
-    static func download(game: DiscoverRemoteGame, server: DiscoverServer) async throws -> [URL] {
+    /// Build WebDAV authorized URLs/headers so the existing DownloadManager can queue them in Active Downloads.
+    static func downloadRequests(game: DiscoverRemoteGame, server: DiscoverServer) throws -> (urls: [URL], fileNames: [String], headers: [String: String]?) {
         guard let client = makeClient(server) else { throw DiscoverDownloadError.invalidServer }
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ManicDiscover-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var urls: [URL] = []
-        do {
-            for source in game.sourceFiles {
-                try Task.checkCancellation()
-                guard let request = client.authorizedRequest(path: source.remotePath, method: .get) else {
-                    throw DiscoverDownloadError.invalidRequest
-                }
-                let (tempURL, response) = try await URLSession.shared.download(for: request)
-                if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                    throw DiscoverDownloadError.httpStatus(http.statusCode)
-                }
-                let safeName = source.name.replacingOccurrences(of: "/", with: "_")
-                    .replacingOccurrences(of: ":", with: "_")
-                let destination = directory.appendingPathComponent(safeName)
-                if FileManager.default.fileExists(atPath: destination.path) {
-                    try FileManager.default.removeItem(at: destination)
-                }
-                try FileManager.default.moveItem(at: tempURL, to: destination)
-                urls.append(destination)
+        var names: [String] = []
+        var headers: [String: String]? = nil
+        for source in game.sourceFiles {
+            guard let request = client.authorizedRequest(path: source.remotePath, method: .get),
+                  let url = request.url else {
+                throw DiscoverDownloadError.invalidRequest
             }
-            return urls
-        } catch {
-            try? FileManager.default.removeItem(at: directory)
-            throw error
+            urls.append(url)
+            names.append(source.name)
+            if headers == nil { headers = request.allHTTPHeaderFields }
         }
+        return (urls, names, headers)
     }
 }
 

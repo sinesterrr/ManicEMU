@@ -13,6 +13,8 @@ final class DiscoverDetailViewController: BaseViewController {
     private let group: DiscoverGameGroup
     private let serversByID: [Int: DiscoverServer]
     private let enrichment: DiscoverEnrichment?
+    private let isInLibrary: Bool
+    private let ownedVersionIDs: Set<String>
     private var selectedVersion: DiscoverRemoteGame
     var onDownload: ((DiscoverRemoteGame, DiscoverServer, DiscoverDetailViewController) -> Void)?
 
@@ -23,10 +25,16 @@ final class DiscoverDetailViewController: BaseViewController {
     private let downloadButton = UIButton(type: .system)
     private var versionRows: [DiscoverVersionRow] = []
 
-    init(group: DiscoverGameGroup, servers: [DiscoverServer], enrichment: DiscoverEnrichment?) {
+    init(group: DiscoverGameGroup,
+         servers: [DiscoverServer],
+         enrichment: DiscoverEnrichment?,
+         isInLibrary: Bool,
+         ownedVersionIDs: Set<String>) {
         self.group = group
         self.serversByID = Dictionary(servers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         self.enrichment = enrichment
+        self.isInLibrary = isInLibrary
+        self.ownedVersionIDs = ownedVersionIDs
         self.selectedVersion = group.representative
         super.init(nibName: nil, bundle: nil)
     }
@@ -135,6 +143,27 @@ final class DiscoverDetailViewController: BaseViewController {
         platformLine.numberOfLines = 1
         infoStack.addArrangedSubview(platformLine)
 
+        if isInLibrary {
+            let ownedRow = UIStackView()
+            ownedRow.axis = .horizontal
+            ownedRow.alignment = .center
+            ownedRow.spacing = 4
+            let ownedIcon = UIImageView(image: UIImage(systemName: "checkmark.circle.fill",
+                                                       withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)))
+            ownedIcon.tintColor = .systemGreen
+            ownedIcon.contentMode = .scaleAspectFit
+            ownedIcon.snp.makeConstraints { make in
+                make.width.height.equalTo(15)
+            }
+            ownedRow.addArrangedSubview(ownedIcon)
+            let ownedLabel = UILabel()
+            ownedLabel.text = "In Library"
+            ownedLabel.font = .systemFont(ofSize: sizeScaled(12), weight: .bold)
+            ownedLabel.textColor = .systemGreen
+            ownedRow.addArrangedSubview(ownedLabel)
+            infoStack.addArrangedSubview(ownedRow)
+        }
+
         let metaLine = UILabel()
         var metaParts: [String] = []
         if let year = metadata?.year { metaParts.append(String(year)) }
@@ -226,9 +255,11 @@ final class DiscoverDetailViewController: BaseViewController {
 
             for (index, version) in group.versions.enumerated() {
                 let serverName = serversByID[version.serverID]?.name ?? version.serverName
+                let versionOwned = ownedVersionIDs.contains(version.id) || (isInLibrary && group.versions.count == 1)
                 let row = DiscoverVersionRow(version: version,
                                              serverName: serverName,
                                              isBestMatch: index == 0,
+                                             isOwned: versionOwned,
                                              fileExtension: version.fileExtension,
                                              fileSizeText: formattedSize(version.fileSize))
                 row.isSelected = version.id == selectedVersion.id
@@ -269,6 +300,20 @@ final class DiscoverDetailViewController: BaseViewController {
     }
 
     private func updateDownloadButtonTitle() {
+        if isInLibrary {
+            downloadButton.isEnabled = false
+            downloadButton.setTitle("✓ In Library", for: .normal)
+            downloadButton.setTitleColor(.systemGreen, for: .disabled)
+            downloadButton.setTitleColor(.systemGreen, for: .normal)
+            downloadButton.backgroundColor = R.Color.BackgroundSecondary
+            downloadButton.layer.borderWidth = 1
+            downloadButton.layer.borderColor = UIColor.systemGreen.withAlphaComponent(0.45).cgColor
+            return
+        }
+        downloadButton.isEnabled = true
+        downloadButton.setTitleColor(.white, for: .normal)
+        downloadButton.backgroundColor = R.Color.Red
+        downloadButton.layer.borderWidth = 0
         if group.isDuplicateGroup {
             let suffix = selectedVersion.versionTags.isEmpty ? "Selected Version" : selectedVersion.versionShortLabel
             downloadButton.setTitle("Download & Import \(suffix)", for: .normal)
@@ -341,6 +386,7 @@ private final class DiscoverVersionRow: UIControl {
     init(version: DiscoverRemoteGame,
          serverName: String,
          isBestMatch: Bool,
+         isOwned: Bool,
          fileExtension: String,
          fileSizeText: String) {
         versionID = version.id
@@ -396,7 +442,18 @@ private final class DiscoverVersionRow: UIControl {
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         topLine.addArrangedSubview(titleLabel)
 
-        if isBestMatch {
+        if isOwned {
+            let ownedLabel = DiscoverPaddedLabel()
+            ownedLabel.text = "IN LIBRARY"
+            ownedLabel.font = .systemFont(ofSize: 8, weight: .bold)
+            ownedLabel.textColor = .systemGreen
+            ownedLabel.backgroundColor = UIColor.systemGreen.withAlphaComponent(0.14)
+            ownedLabel.layer.cornerRadius = 4
+            ownedLabel.clipsToBounds = true
+            ownedLabel.setContentHuggingPriority(.required, for: .horizontal)
+            ownedLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+            topLine.addArrangedSubview(ownedLabel)
+        } else if isBestMatch {
             let bestLabel = DiscoverPaddedLabel()
             bestLabel.text = "BEST MATCH"
             bestLabel.font = .systemFont(ofSize: 8, weight: .bold)

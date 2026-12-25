@@ -71,6 +71,11 @@ struct DiscoverRemoteGame: Identifiable, Hashable {
         return fileExtension.isEmpty ? versionTitle : fileExtension.uppercased()
     }
 
+    /// Key matched against existing library Game.name / aliasName (includes region tags).
+    var libraryVersionKey: String {
+        "\(DiscoverPlatformResolver.groupingTitleKey(from: versionTitle))|\(consoleKey)"
+    }
+
     var hasConcreteGameType: Bool {
         gameType.rawValue != GameType.unknown.rawValue && gameType.rawValue != GameType.notSupport.rawValue
     }
@@ -118,6 +123,12 @@ struct DiscoverGameGroup: Identifiable, Hashable {
     var relativePath: String { representative.relativePath }
     var isDuplicateGroup: Bool { versions.count > 1 }
 
+    /// Key matched against existing library Game titles (cleaned of region tags).
+    var libraryGroupKey: String {
+        let cleaned = DiscoverPlatformResolver.cleanTitleString(title)
+        return "\(DiscoverPlatformResolver.groupingTitleKey(from: cleaned))|\(consoleKey)"
+    }
+
     func matches(query: String) -> Bool {
         guard !query.isEmpty else { return true }
         let needle = query.lowercased()
@@ -136,6 +147,19 @@ struct DiscoverConsoleOption: Hashable {
     let title: String
     let count: Int
     let gameType: GameType?
+}
+
+struct DiscoverLibrarySnapshot {
+    let groupKeys: Set<String>
+    let versionKeys: Set<String>
+
+    func contains(group: DiscoverGameGroup) -> Bool {
+        groupKeys.contains(group.libraryGroupKey)
+    }
+
+    func contains(version: DiscoverRemoteGame) -> Bool {
+        versionKeys.contains(version.libraryVersionKey)
+    }
 }
 
 struct DiscoverMetadata: Hashable {
