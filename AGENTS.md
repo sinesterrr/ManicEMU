@@ -68,13 +68,24 @@ width-aware for four bars and RTL order maps Games↔Settings, Discover↔Import
 
 - `Sources/Business/Discover/DiscoverModels.swift`: `DiscoverServer` snapshots an
   `ImportService` of type `.webdav` (including credentials), plus lightweight
-  `DiscoverRemoteGame`, `DiscoverSourceFile`, `DiscoverMetadata`, `DiscoverEnrichment`.
+  `DiscoverRemoteGame` (one version/file set), `DiscoverGameGroup` (all versions of
+  the same normalized title + console), `DiscoverConsoleOption`, `DiscoverSourceFile`,
+  `DiscoverMetadata`, `DiscoverEnrichment`.  Duplicate versions keep region/revision
+  tags parsed from parenthesised filename text (`versionTags`).
 - `DiscoverService.swift`:
   - `DiscoverPlatformResolver`: maps file extension via `GameType(fileExtension:)` and
     folder-name aliases for multi-platform extensions (`.iso`, `.chd`, `.bin`, `.zip`,
-    etc.); cleans tags such as `(USA)`/`[!]` from titles.  `.cue` files are primary
-    cards and group sibling `.bin`/`.img`/audio tracks; `.m3u`/`.ccd`/`.sub`/`.sbi`
-    are skipped.
+    etc.); cleans tags such as `(USA)`/`[!]` from titles; extracts parenthesised
+    version tags; builds accent/case-insensitive grouping keys.  `.cue` files are
+    primary cards and group sibling `.bin`/`.img`/audio tracks; `.m3u`/`.ccd`/`.sub`/
+    `.sbi` are skipped.
+  - `DiscoverGameGrouping` groups all scanned games by normalized title + console
+    across servers/folders; `DiscoverVersionOrdering` puts the best default first
+    (preferred region, revision, cue/disc image over plain track, then name/server).
+  - `DiscoverArtwork.consoleBadge(for:)` renders the app's bundled console wordmark
+    (`GameType.brandImage`, backed by `Assets.xcassets/Brand/*_group_brand`) into a
+    small light capsule for console filter chips.  Existing cover-frame artwork lives
+    in `Assets.xcassets/Cover/*_cover_v/h` via `GameCoverView.getPlatformImage`.
   - `DiscoverWebDAVScanner`: `@MainActor` sequential WebDAV scan using
     `WebDavKit.WebDAV.listFiles(atPath:)` over `ImportService` `.webdav` entries.
     Limits: depth 6, 700 directories and 8000 games per server; skips hidden files
@@ -86,22 +97,29 @@ width-aware for four bars and RTL order maps Games↔Settings, Discover↔Import
     (by cleaned title, local SQLite) and one cover URL from
     `OnlineCoverManager.MatchOperation.searchCovers(..., persistentedTranslation:
     false)`; flash covers are skipped to avoid touching Realm off-main.
-- `DiscoverGameCell.swift`: two-line title, platform/year/genre meta, server badge,
-  4:5 cover; Kingfisher `DownsamplingImageProcessor`, lazy cover loading only when a
-  cell is requested.  `DiscoverViewController.configureImageCacheIfNeeded()` caps
-  Kingfisher disk cache at 80 MB / memory at 24 MB.
+- `DiscoverGameCell.swift`: two-line title, platform/year/genre meta, server summary
+  badge, `N versions` badge for duplicate groups, 5:4 cover; Kingfisher
+  `DownsamplingImageProcessor`, lazy cover loading only when a cell is requested.
+  `DiscoverViewController.configureImageCacheIfNeeded()` caps Kingfisher disk cache
+  at 80 MB / memory at 24 MB.
 - `DiscoverViewController.swift`: same dark Manic EMU theme (`R.Color`, `R.Font`,
-  SnapKit); header with refresh button, server filter chips (`All servers` + each
-  WebDAV service with count), search field, 2-column phone grid (4 columns on
-  iPad/width > 600), empty/scanning states, focusable cells/collection for FocusKit.
-  Metadata/cover lookups are queued with max 3 in flight and cache in
+  SnapKit); header with refresh button, SERVER chips (only actual WebDAV services;
+  no "All servers" chip; tapping active server toggles it off), CONSOLE chips
+  (`All consoles` + each available console with count and bundled brand-logo
+  capsule), search field, 2-column phone grid (4 columns on iPad/width > 600),
+  empty/scanning states, focusable cells/collection for FocusKit.  Tapping a card
+  opens its grouped versions; searches match titles, versions, paths and servers.
+  Metadata/cover lookups are grouped and queued with max 3 in flight and cache in
   `enrichments`; only visible cards request them.  `refreshIfNeeded()` is called
   from `HomeViewController` when the Discover tab is selected and compares server
   snapshots so tab switches don't rescan.
 - `DiscoverDetailViewController.swift`: page-sheet detail (title, cover, platform,
-  year, genre, developer/publisher, overview, server/path, metadata boxes,
-  `Download & Import` button); download runs in `DiscoverViewController`, dismisses
-  the sheet, calls `FilesImporter.importFiles` with the temp URLs and cleans up.
+  year, genre, developer/publisher, overview, metadata boxes) plus a `CHOOSE
+  VERSION` list for duplicate groups: each `DiscoverVersionRow` shows filename/
+  region tags, BEST MATCH tag on the default, server name, format, size and path;
+  tapping selects one.  `Download & Import` uses only the selected version; download
+  runs in `DiscoverViewController`, dismisses the sheet, calls
+  `FilesImporter.importFiles` with the temp URLs and cleans up.
 - Files are in the Xcode group `Business/Discover` and all seven app targets
   (Simulator, Sideload, Release, Debug, SideloadWithWatch, TV, TVSideload).
 - No new localization keys: Discover UI strings are English literals in this fork.
@@ -110,7 +128,8 @@ width-aware for four bars and RTL order maps Games↔Settings, Discover↔Import
   streaming (downloads first); unknown-platform disc files rely on folder aliases;
   scan caps may skip huge per-game-folder trees; `PurchaseManager.isMember` gating
   only exists in the existing Import flow; Discover reads configured services
-  directly.
+  directly; duplicate grouping currently expects parenthesised region/rev tags and
+  groups by title + console (same title on different consoles stays separate).
 
 ## Fork CI, releases and SideStore
 
@@ -157,7 +176,10 @@ width-aware for four bars and RTL order maps Games↔Settings, Discover↔Import
   can report `failure` or `cancelled`), the run SHA is `main` or an ancestor of
   `main` (so `[skip ci]` docs commits don't block retry), no active build exists for
   current main, and fewer than 8 runs exist for that main SHA.  Real failures with
-  executed steps are not retried.
+  executed steps are not retried.  Runs on `workflow_run` plus `workflow_dispatch`
+  and a `*/10 * * * *` schedule backup: GitHub suppresses `workflow_run` after a
+  retry dispatched by `GITHUB_TOKEN`, so the schedule scans the newest unsuccessful
+  completed build for main and retries it when eligible.
 - Personal fork `sidestore` branch contains only `apps.json` (backend data; never
   merge into main; GitHub's recent-push PR banner is harmless).  Combined personal
   source is in `sinesterrr/sidestore`:
@@ -197,9 +219,13 @@ width-aware for four bars and RTL order maps Games↔Settings, Discover↔Import
   (`3a65aa1`) was already contained in fork main.  Owner still needs to test
   Force iPhone rumble on device.
 - Release `fork-v2.1.2` published after the launch-crash fix (moved
-  `Settings.defalut` read after `Database.setup` in `ApplicationSceneDelegate`);
-  Discover tab was then implemented on main (`eaf2aa9`) and its first build is
-  being validated.
+  `Settings.defalut` read after `Database.setup` in `ApplicationSceneDelegate`).
+- `fork-v2.1.3` published 2026-12-25 11:58 UTC from successful Fork Build run
+  `51776745360` on `db75a9d5`: first Discover-tab IPA; combined SideStore source
+  lists Manic EMU 2.1.3.
+- `47cf835f` adds duplicate version grouping, per-version chooser in the detail
+  sheet, console filter chips with bundled `GameType.brandImage` logos, and removes
+  the `All servers` chip; build run `51786242715` queued at 12:37 UTC.
 
 ## Validation notes
 
