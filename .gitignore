@@ -111,6 +111,7 @@ SKILL.md
 
 # localize working patches
 Scripts/
+!Scripts/fork-update-source.py
 !Scripts/tvos/sync_document_types.py
 !Scripts/GenSystemCore.sh
 !Scripts/VerifyLFS.sh
