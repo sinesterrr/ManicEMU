@@ -61,6 +61,7 @@ final class DiscoverDetailViewController: BaseViewController {
         contentStack.snp.makeConstraints { make in
             make.top.equalTo(scrollView.contentLayoutGuide.snp.top).offset(52)
             make.leading.equalTo(scrollView.contentLayoutGuide.snp.leading).offset(20)
+            make.trailing.equalTo(scrollView.contentLayoutGuide.snp.trailing).offset(-20)
             make.bottom.equalTo(scrollView.contentLayoutGuide.snp.bottom).offset(-28)
             make.width.equalTo(scrollView.frameLayoutGuide.snp.width).offset(-40)
         }

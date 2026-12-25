@@ -379,6 +379,6 @@ enum DiscoverEnrichmentLoader {
     }
 
     private static func normalize(_ name: String) -> String {
-        name.lowercased().filter { $0.isLetter || $0.isNumber }
+        String(name.lowercased().filter { $0.isLetter || $0.isNumber })
     }
 }
