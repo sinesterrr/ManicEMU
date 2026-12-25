@@ -2,7 +2,7 @@
 //  DiscoverGameCell.swift
 //  ManicEmu
 //
-//  Personal fork: Discover grid cell.
+//  Personal fork: Discover grid cell. Shows one title with grouped duplicate versions.
 //  SPDX-License-Identifier: AGPL-3.0-or-later
 //
 
@@ -13,16 +13,20 @@ final class DiscoverGameCell: UICollectionViewCell {
     static let reuseIdentifier = "DiscoverGameCell"
 
     private let coverView = UIImageView()
-    private let badgeView = UIView()
+    private let topBadges = UIStackView()
+    private let badgeView = UIStackView()
     private let badgeIcon = UIImageView()
     private let badgeLabel = UILabel()
+    private let versionBadgeView = UIStackView()
+    private let versionBadgeIcon = UIImageView()
+    private let versionBadgeLabel = UILabel()
     private let titleLabel = UILabel()
     private let metaRow = UIStackView()
     private let platformContainer = UIView()
     private let platformLabel = UILabel()
     private let metaLabel = UILabel()
 
-    private(set) var representedGameID: String?
+    private(set) var representedGroupID: String?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -42,23 +46,50 @@ final class DiscoverGameCell: UICollectionViewCell {
         coverView.layer.borderColor = R.Color.Border.cgColor
         contentView.addSubview(coverView)
 
-        badgeView.backgroundColor = UIColor.black.withAlphaComponent(0.58)
-        badgeView.layer.cornerRadius = 10.5
-        badgeView.layer.borderWidth = 1
-        badgeView.layer.borderColor = UIColor.white.withAlphaComponent(0.16).cgColor
-        badgeView.isUserInteractionEnabled = false
-        contentView.addSubview(badgeView)
+        topBadges.axis = .horizontal
+        topBadges.alignment = .fill
+        topBadges.spacing = 4
+        topBadges.isUserInteractionEnabled = false
+        contentView.addSubview(topBadges)
 
-        badgeIcon.image = UIImage(systemName: "icloud", withConfiguration: UIImage.SymbolConfiguration(pointSize: 9, weight: .semibold))
+        configureBadgeStack(badgeView)
+        badgeIcon.image = UIImage(systemName: "icloud",
+                                  withConfiguration: UIImage.SymbolConfiguration(pointSize: 9, weight: .semibold))
         badgeIcon.tintColor = .white
         badgeIcon.contentMode = .scaleAspectFit
-        badgeView.addSubview(badgeIcon)
+        badgeIcon.snp.makeConstraints { make in
+            make.size.equalTo(CGSize(width: 10, height: 10))
+        }
+        badgeView.addArrangedSubview(badgeIcon)
 
-        badgeLabel.font = .systemFont(ofSize: 9, weight: .bold)
+        badgeLabel.font = .systemFont(ofSize: 8.5, weight: .bold)
         badgeLabel.textColor = .white
         badgeLabel.lineBreakMode = .byTruncatingTail
         badgeLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        badgeView.addSubview(badgeLabel)
+        badgeView.addArrangedSubview(badgeLabel)
+        badgeView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        topBadges.addArrangedSubview(badgeView)
+
+        configureBadgeStack(versionBadgeView)
+        versionBadgeIcon.image = UIImage(systemName: "square.stack.3d.up.fill",
+                                         withConfiguration: UIImage.SymbolConfiguration(pointSize: 8, weight: .semibold))
+            ?? UIImage(systemName: "square.on.square",
+                       withConfiguration: UIImage.SymbolConfiguration(pointSize: 8, weight: .semibold))
+        versionBadgeIcon.tintColor = .white
+        versionBadgeIcon.contentMode = .scaleAspectFit
+        versionBadgeIcon.snp.makeConstraints { make in
+            make.size.equalTo(CGSize(width: 10, height: 10))
+        }
+        versionBadgeView.addArrangedSubview(versionBadgeIcon)
+
+        versionBadgeLabel.font = .systemFont(ofSize: 8.5, weight: .bold)
+        versionBadgeLabel.textColor = .white
+        versionBadgeLabel.lineBreakMode = .byTruncatingTail
+        versionBadgeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        versionBadgeView.addArrangedSubview(versionBadgeLabel)
+        versionBadgeView.setContentCompressionResistancePriority(.required, for: .horizontal)
+        versionBadgeView.isHidden = true
+        topBadges.addArrangedSubview(versionBadgeView)
 
         titleLabel.font = .systemFont(ofSize: sizeScaled(13), weight: .semibold)
         titleLabel.textColor = R.Color.LabelPrimary
@@ -94,21 +125,11 @@ final class DiscoverGameCell: UICollectionViewCell {
             make.top.leading.trailing.equalToSuperview()
             make.height.equalTo(coverView.snp.width).multipliedBy(1.25)
         }
-        badgeView.snp.makeConstraints { make in
+        topBadges.snp.makeConstraints { make in
             make.top.equalToSuperview().offset(7)
             make.leading.equalToSuperview().offset(7)
-            make.height.equalTo(21)
             make.trailing.lessThanOrEqualToSuperview().offset(-7)
-        }
-        badgeIcon.snp.makeConstraints { make in
-            make.leading.equalToSuperview().offset(6)
-            make.centerY.equalToSuperview()
-            make.size.equalTo(CGSize(width: 10, height: 10))
-        }
-        badgeLabel.snp.makeConstraints { make in
-            make.leading.equalTo(badgeIcon.snp.trailing).offset(4)
-            make.trailing.equalToSuperview().offset(-7)
-            make.centerY.equalToSuperview()
+            make.height.equalTo(21)
         }
         titleLabel.snp.makeConstraints { make in
             make.top.equalTo(coverView.snp.bottom).offset(7)
@@ -128,24 +149,42 @@ final class DiscoverGameCell: UICollectionViewCell {
         }
     }
 
+    private func configureBadgeStack(_ stack: UIStackView) {
+        stack.axis = .horizontal
+        stack.alignment = .center
+        stack.spacing = 4
+        stack.isLayoutMarginsRelativeArrangement = true
+        stack.layoutMargins = UIEdgeInsets(top: 0, left: 6, bottom: 0, right: 7)
+        stack.backgroundColor = UIColor.black.withAlphaComponent(0.62)
+        stack.layer.cornerRadius = 10.5
+        stack.layer.borderWidth = 1
+        stack.layer.borderColor = UIColor.white.withAlphaComponent(0.16).cgColor
+        stack.clipsToBounds = true
+        stack.isUserInteractionEnabled = false
+    }
+
     override func prepareForReuse() {
         super.prepareForReuse()
         coverView.kf.cancelDownloadTask()
         coverView.image = nil
-        representedGameID = nil
+        representedGroupID = nil
         titleLabel.text = nil
         metaLabel.text = nil
         platformLabel.text = nil
         badgeLabel.text = nil
+        versionBadgeLabel.text = nil
+        versionBadgeView.isHidden = true
         onFocusConfirm = nil
     }
 
-    func configure(game: DiscoverRemoteGame, enrichment: DiscoverEnrichment?, coverSize: CGSize) {
-        representedGameID = game.id
-        titleLabel.text = game.title
-        badgeLabel.text = game.serverName
+    func configure(group: DiscoverGameGroup, enrichment: DiscoverEnrichment?, coverSize: CGSize) {
+        representedGroupID = group.id
+        titleLabel.text = group.title
+        badgeLabel.text = group.serverSummary
+        versionBadgeLabel.text = "\(group.versionCount) versions"
+        versionBadgeView.isHidden = !group.isDuplicateGroup
 
-        let platform = (enrichment?.metadata?.platform.isEmpty == false) ? enrichment!.metadata!.platform : game.platformName
+        let platform = (enrichment?.metadata?.platform.isEmpty == false) ? enrichment!.metadata!.platform : group.platformName
         platformLabel.text = platform.isEmpty ? "ROM" : platform.uppercased()
 
         var metaParts: [String] = []
@@ -156,7 +195,7 @@ final class DiscoverGameCell: UICollectionViewCell {
             metaParts.append(genre)
         }
         if metaParts.isEmpty {
-            metaParts.append(game.fileExtension.uppercased())
+            metaParts.append(group.isDuplicateGroup ? "\(group.versionCount) versions" : group.fileExtension.uppercased())
         }
         metaLabel.text = metaParts.joined(separator: " · ")
 

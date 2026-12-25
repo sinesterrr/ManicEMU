@@ -2,7 +2,7 @@
 //  DiscoverDetailViewController.swift
 //  ManicEmu
 //
-//  Personal fork: Discover game detail / download sheet.
+//  Personal fork: Discover game detail sheet with grouped version chooser.
 //  SPDX-License-Identifier: AGPL-3.0-or-later
 //
 
@@ -10,20 +10,24 @@ import UIKit
 import Kingfisher
 
 final class DiscoverDetailViewController: BaseViewController {
-    private let game: DiscoverRemoteGame
-    private let server: DiscoverServer
+    private let group: DiscoverGameGroup
+    private let serversByID: [Int: DiscoverServer]
     private let enrichment: DiscoverEnrichment?
-    var onDownload: ((DiscoverRemoteGame, DiscoverDetailViewController) -> Void)?
+    private var selectedVersion: DiscoverRemoteGame
+    var onDownload: ((DiscoverRemoteGame, DiscoverServer, DiscoverDetailViewController) -> Void)?
 
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
     private let coverView = UIImageView()
     private let closeButton = UIButton(type: .system)
+    private let downloadButton = UIButton(type: .system)
+    private var versionRows: [DiscoverVersionRow] = []
 
-    init(game: DiscoverRemoteGame, server: DiscoverServer, enrichment: DiscoverEnrichment?) {
-        self.game = game
-        self.server = server
+    init(group: DiscoverGameGroup, servers: [DiscoverServer], enrichment: DiscoverEnrichment?) {
+        self.group = group
+        self.serversByID = Dictionary(servers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         self.enrichment = enrichment
+        self.selectedVersion = group.representative
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -109,7 +113,7 @@ final class DiscoverDetailViewController: BaseViewController {
         header.addArrangedSubview(infoStack)
 
         let titleLabel = UILabel()
-        titleLabel.text = game.title
+        titleLabel.text = group.title
         titleLabel.font = .systemFont(ofSize: sizeScaled(22), weight: .bold)
         titleLabel.textColor = R.Color.LabelPrimary
         titleLabel.numberOfLines = 3
@@ -117,11 +121,15 @@ final class DiscoverDetailViewController: BaseViewController {
 
         let metadata = enrichment?.metadata
         let platformText = {
-            let base = (metadata?.platform.isEmpty == false) ? metadata!.platform : game.platformName
+            let base = (metadata?.platform.isEmpty == false) ? metadata!.platform : group.platformName
             return base.isEmpty ? "ROM" : base
         }()
         let platformLine = UILabel()
-        platformLine.text = "\(platformText) · \(game.fileExtension.uppercased())"
+        if group.isDuplicateGroup {
+            platformLine.text = "\(platformText) · \(group.versionCount) versions grouped"
+        } else {
+            platformLine.text = "\(platformText) · \(group.fileExtension.uppercased())"
+        }
         platformLine.font = .systemFont(ofSize: sizeScaled(12), weight: .semibold)
         platformLine.textColor = R.Color.LabelSecondary
         platformLine.numberOfLines = 1
@@ -138,20 +146,22 @@ final class DiscoverDetailViewController: BaseViewController {
         metaLine.numberOfLines = 2
         infoStack.addArrangedSubview(metaLine)
 
-        let serverLine = UILabel()
-        serverLine.text = server.name
-        serverLine.font = .systemFont(ofSize: sizeScaled(11), weight: .semibold)
-        serverLine.textColor = R.Color.LabelSecondary
-        serverLine.numberOfLines = 1
-        infoStack.addArrangedSubview(serverLine)
+        if !group.isDuplicateGroup {
+            let serverLine = UILabel()
+            serverLine.text = group.representative.serverName
+            serverLine.font = .systemFont(ofSize: sizeScaled(11), weight: .semibold)
+            serverLine.textColor = R.Color.LabelSecondary
+            serverLine.numberOfLines = 1
+            infoStack.addArrangedSubview(serverLine)
 
-        let pathLine = UILabel()
-        pathLine.text = game.relativePath
-        pathLine.font = .systemFont(ofSize: sizeScaled(10))
-        pathLine.textColor = R.Color.LabelSecondary
-        pathLine.numberOfLines = 2
-        pathLine.lineBreakMode = .byTruncatingMiddle
-        infoStack.addArrangedSubview(pathLine)
+            let pathLine = UILabel()
+            pathLine.text = group.relativePath
+            pathLine.font = .systemFont(ofSize: sizeScaled(10))
+            pathLine.textColor = R.Color.LabelSecondary
+            pathLine.numberOfLines = 2
+            pathLine.lineBreakMode = .byTruncatingMiddle
+            infoStack.addArrangedSubview(pathLine)
+        }
 
         let overviewTitle = UILabel()
         overviewTitle.text = "About"
@@ -162,7 +172,7 @@ final class DiscoverDetailViewController: BaseViewController {
         let overviewLabel = UILabel()
         let overview = (metadata?.overview.isEmpty == false)
             ? metadata!.overview
-            : "\(game.fileName)\n\(formattedSize(game.fileSize))"
+            : "\(group.representative.fileName)\n\(formattedSize(group.representative.fileSize))"
         overviewLabel.text = overview
         overviewLabel.font = .systemFont(ofSize: sizeScaled(13))
         overviewLabel.textColor = R.Color.LabelSecondary
@@ -187,10 +197,52 @@ final class DiscoverDetailViewController: BaseViewController {
             contentStack.addArrangedSubview(publisherLabel)
         }
 
-        let downloadButton = UIButton(type: .system)
-        downloadButton.setTitle("Download & Import", for: .normal)
+        if group.isDuplicateGroup {
+            let chooseHeader = UIStackView()
+            chooseHeader.axis = .horizontal
+            chooseHeader.alignment = .firstBaseline
+            chooseHeader.spacing = 8
+            let chooseTitle = UILabel()
+            chooseTitle.text = "CHOOSE VERSION"
+            chooseTitle.font = .systemFont(ofSize: 10, weight: .bold)
+            chooseTitle.textColor = R.Color.LabelTertiary
+            chooseTitle.setContentHuggingPriority(.required, for: .horizontal)
+            chooseHeader.addArrangedSubview(chooseTitle)
+            let chooseHint = UILabel()
+            chooseHint.text = "Same game · pick one to import"
+            chooseHint.font = .systemFont(ofSize: sizeScaled(11))
+            chooseHint.textColor = R.Color.LabelSecondary
+            chooseHint.textAlignment = .right
+            chooseHint.numberOfLines = 1
+            chooseHint.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            chooseHeader.addArrangedSubview(chooseHint)
+            contentStack.addArrangedSubview(chooseHeader)
+
+            let versionsStack = UIStackView()
+            versionsStack.axis = .vertical
+            versionsStack.alignment = .fill
+            versionsStack.spacing = 8
+            contentStack.addArrangedSubview(versionsStack)
+
+            for (index, version) in group.versions.enumerated() {
+                let serverName = serversByID[version.serverID]?.name ?? version.serverName
+                let row = DiscoverVersionRow(version: version,
+                                             serverName: serverName,
+                                             isBestMatch: index == 0,
+                                             fileExtension: version.fileExtension,
+                                             fileSizeText: formattedSize(version.fileSize))
+                row.isSelected = version.id == selectedVersion.id
+                row.addAction(UIAction { [weak self] _ in
+                    self?.selectVersion(version)
+                }, for: .touchUpInside)
+                versionsStack.addArrangedSubview(row)
+                versionRows.append(row)
+            }
+        }
+
         downloadButton.setTitleColor(.white, for: .normal)
         downloadButton.titleLabel?.font = .systemFont(ofSize: sizeScaled(15), weight: .bold)
+        downloadButton.titleLabel?.lineBreakMode = .byTruncatingTail
         downloadButton.backgroundColor = R.Color.Red
         downloadButton.layer.cornerRadius = R.Size.CornerRadiusSmall
         downloadButton.snp.makeConstraints { make in
@@ -198,9 +250,31 @@ final class DiscoverDetailViewController: BaseViewController {
         }
         downloadButton.addAction(UIAction { [weak self] _ in
             guard let self else { return }
-            self.onDownload?(self.game, self)
+            guard let server = self.serversByID[self.selectedVersion.serverID] else {
+                UIView.makeToast(message: "WebDAV server is no longer configured.")
+                return
+            }
+            self.onDownload?(self.selectedVersion, server, self)
         }, for: .touchUpInside)
+        updateDownloadButtonTitle()
         contentStack.addArrangedSubview(downloadButton)
+    }
+
+    private func selectVersion(_ version: DiscoverRemoteGame) {
+        selectedVersion = version
+        for row in versionRows {
+            row.isSelected = row.versionID == version.id
+        }
+        updateDownloadButtonTitle()
+    }
+
+    private func updateDownloadButtonTitle() {
+        if group.isDuplicateGroup {
+            let suffix = selectedVersion.versionTags.isEmpty ? "Selected Version" : selectedVersion.versionShortLabel
+            downloadButton.setTitle("Download & Import \(suffix)", for: .normal)
+        } else {
+            downloadButton.setTitle("Download & Import", for: .normal)
+        }
     }
 
     private func populate() {
@@ -234,13 +308,11 @@ final class DiscoverDetailViewController: BaseViewController {
         valueLabel.text = value
         valueLabel.font = .systemFont(ofSize: sizeScaled(12), weight: .semibold)
         valueLabel.textColor = R.Color.LabelPrimary
-        valueLabel.lineBreakMode = .byTruncatingTail
-        valueLabel.numberOfLines = 1
+        valueLabel.numberOfLines = 2
         box.addSubview(valueLabel)
 
         titleLabel.snp.makeConstraints { make in
-            make.top.leading.equalToSuperview().inset(9)
-            make.trailing.equalToSuperview().inset(9)
+            make.top.leading.trailing.equalToSuperview().inset(9)
         }
         valueLabel.snp.makeConstraints { make in
             make.top.equalTo(titleLabel.snp.bottom).offset(3)
@@ -253,5 +325,145 @@ final class DiscoverDetailViewController: BaseViewController {
     private func formattedSize(_ bytes: Int64) -> String {
         guard bytes > 0 else { return "Unknown size" }
         return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+}
+
+// MARK: - Version row
+
+private final class DiscoverVersionRow: UIControl {
+    let versionID: String
+    private let radioView = UIView()
+    private let radioDot = UIView()
+    private let titleLabel = UILabel()
+    private let detailLabel = UILabel()
+    private let pathLabel = UILabel()
+
+    init(version: DiscoverRemoteGame,
+         serverName: String,
+         isBestMatch: Bool,
+         fileExtension: String,
+         fileSizeText: String) {
+        versionID = version.id
+        super.init(frame: .zero)
+        layer.cornerRadius = 12
+        layer.borderWidth = 1
+        clipsToBounds = true
+        isFocusable = true
+        focusEffectStyle = .roundCorner
+
+        let rowStack = UIStackView()
+        rowStack.axis = .horizontal
+        rowStack.alignment = .top
+        rowStack.spacing = 9
+        rowStack.isUserInteractionEnabled = false
+        addSubview(rowStack)
+
+        radioView.layer.cornerRadius = 9
+        radioView.layer.borderWidth = 1.5
+        radioView.isUserInteractionEnabled = false
+        rowStack.addArrangedSubview(radioView)
+        radioView.snp.makeConstraints { make in
+            make.width.height.equalTo(18)
+        }
+
+        radioDot.backgroundColor = .white
+        radioDot.layer.cornerRadius = 3
+        radioDot.isUserInteractionEnabled = false
+        radioView.addSubview(radioDot)
+        radioDot.snp.makeConstraints { make in
+            make.center.equalToSuperview()
+            make.width.height.equalTo(6)
+        }
+
+        let infoStack = UIStackView()
+        infoStack.axis = .vertical
+        infoStack.alignment = .fill
+        infoStack.spacing = 4
+        infoStack.isUserInteractionEnabled = false
+        rowStack.addArrangedSubview(infoStack)
+
+        let topLine = UIStackView()
+        topLine.axis = .horizontal
+        topLine.alignment = .center
+        topLine.spacing = 6
+        infoStack.addArrangedSubview(topLine)
+
+        titleLabel.text = version.versionTitle
+        titleLabel.font = .systemFont(ofSize: sizeScaled(13), weight: .semibold)
+        titleLabel.textColor = R.Color.LabelPrimary
+        titleLabel.numberOfLines = 2
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        topLine.addArrangedSubview(titleLabel)
+
+        if isBestMatch {
+            let bestLabel = DiscoverPaddedLabel()
+            bestLabel.text = "BEST MATCH"
+            bestLabel.font = .systemFont(ofSize: 8, weight: .bold)
+            bestLabel.textColor = R.Color.Red
+            bestLabel.backgroundColor = R.Color.Red.withAlphaComponent(0.14)
+            bestLabel.layer.cornerRadius = 4
+            bestLabel.clipsToBounds = true
+            bestLabel.setContentHuggingPriority(.required, for: .horizontal)
+            bestLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+            topLine.addArrangedSubview(bestLabel)
+        }
+
+        let extText = fileExtension.isEmpty ? "ROM" : fileExtension.uppercased()
+        detailLabel.text = "\(serverName) · \(extText) · \(fileSizeText)"
+        detailLabel.font = .systemFont(ofSize: sizeScaled(10.5), weight: .medium)
+        detailLabel.textColor = R.Color.LabelSecondary
+        detailLabel.numberOfLines = 1
+        detailLabel.lineBreakMode = .byTruncatingTail
+        infoStack.addArrangedSubview(detailLabel)
+
+        pathLabel.text = version.relativePath
+        pathLabel.font = .systemFont(ofSize: sizeScaled(9.5))
+        pathLabel.textColor = R.Color.LabelTertiary
+        pathLabel.numberOfLines = 2
+        pathLabel.lineBreakMode = .byTruncatingMiddle
+        infoStack.addArrangedSubview(pathLabel)
+
+        rowStack.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(10)
+            make.trailing.equalToSuperview().offset(-10)
+            make.top.equalToSuperview().offset(9)
+            make.bottom.equalToSuperview().offset(-9)
+        }
+        updateAppearance()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override var isSelected: Bool {
+        didSet { updateAppearance() }
+    }
+
+    private func updateAppearance() {
+        backgroundColor = isSelected ? R.Color.Red.withAlphaComponent(0.10) : R.Color.BackgroundSecondary
+        layer.borderColor = (isSelected ? R.Color.Red : R.Color.Border).cgColor
+        radioView.backgroundColor = isSelected ? R.Color.Red : .clear
+        radioView.layer.borderColor = (isSelected ? R.Color.Red : R.Color.LabelSecondary).cgColor
+        radioDot.isHidden = !isSelected
+        accessibilityLabel = [titleLabel.text, detailLabel.text].compactMap { $0 }.joined(separator: ", ")
+        var traits: UIAccessibilityTraits = .button
+        if isSelected { traits.insert(.selected) }
+        accessibilityTraits = traits
+    }
+}
+
+private final class DiscoverPaddedLabel: UILabel {
+    private let insets = UIEdgeInsets(top: 2, left: 5, bottom: 2, right: 5)
+
+    override func drawText(in rect: CGRect) {
+        super.drawText(in: rect.inset(by: insets))
+    }
+
+    override var intrinsicContentSize: CGSize {
+        let size = super.intrinsicContentSize
+        return CGSize(width: size.width + insets.left + insets.right,
+                      height: size.height + insets.top + insets.bottom)
     }
 }

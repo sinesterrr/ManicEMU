@@ -2,7 +2,7 @@
 //  DiscoverViewController.swift
 //  ManicEmu
 //
-//  Personal fork: Discover tab. Lists games on configured WebDAV servers with lazy metadata and box art.
+//  Personal fork: Discover tab. Lists grouped WebDAV games with version chooser and console filters.
 //  SPDX-License-Identifier: AGPL-3.0-or-later
 //
 
@@ -14,8 +14,12 @@ final class DiscoverViewController: BaseViewController {
     private let titleLabel = UILabel()
     private let statusLabel = UILabel()
     private let refreshButton = UIButton(type: .system)
+    private let serverLabel = UILabel()
     private let serverScrollView = UIScrollView()
     private let serverStackView = UIStackView()
+    private let consoleLabel = UILabel()
+    private let consoleScrollView = UIScrollView()
+    private let consoleStackView = UIStackView()
     private let searchField = UITextField()
     private let sectionLabel = UILabel()
     private let countLabel = UILabel()
@@ -30,15 +34,18 @@ final class DiscoverViewController: BaseViewController {
     private var servers: [DiscoverServer] = []
     private var lastServers: [DiscoverServer] = []
     private var allGames: [DiscoverRemoteGame] = []
-    private var filteredGames: [DiscoverRemoteGame] = []
+    private var allGroups: [DiscoverGameGroup] = []
+    private var filteredGroups: [DiscoverGameGroup] = []
+    private var consoleOptions: [DiscoverConsoleOption] = []
     private var selectedServerID: Int?
+    private var selectedConsoleKey: String?
     private var scanTask: Task<Void, Never>?
     private var isScanning = false
     private var hasLoadedOnce = false
     private var truncatedScan = false
 
     private var enrichments: [String: DiscoverEnrichment] = [:]
-    private var enrichmentQueue: [DiscoverRemoteGame] = []
+    private var enrichmentQueue: [DiscoverGameGroup] = []
     private var enrichmentQueuedIDs = Set<String>()
     private var enrichmentInFlight = Set<String>()
     private var configuredImageCache = false
@@ -80,6 +87,25 @@ final class DiscoverViewController: BaseViewController {
         cache.memoryStorage.config.totalCostLimit = 24 * 1024 * 1024
     }
 
+    private func configureSectionLabel(_ label: UILabel, text: String) {
+        label.text = text
+        label.font = .systemFont(ofSize: 9, weight: .bold)
+        label.textColor = R.Color.LabelTertiary
+        label.numberOfLines = 1
+    }
+
+    private func configureHorizontalScroller(_ scrollView: UIScrollView, stackView: UIStackView) {
+        scrollView.showsHorizontalScrollIndicator = false
+        scrollView.alwaysBounceHorizontal = true
+        scrollView.contentInsetAdjustmentBehavior = .never
+        view.addSubview(scrollView)
+        stackView.axis = .horizontal
+        stackView.alignment = .center
+        stackView.spacing = 8
+        stackView.distribution = .fill
+        scrollView.addSubview(stackView)
+    }
+
     private func setupViews() {
         view.backgroundColor = R.Color.BackgroundPrimary
 
@@ -116,16 +142,13 @@ final class DiscoverViewController: BaseViewController {
         }, for: .touchUpInside)
         view.addSubview(refreshButton)
 
-        serverScrollView.showsHorizontalScrollIndicator = false
-        serverScrollView.alwaysBounceHorizontal = true
-        serverScrollView.contentInsetAdjustmentBehavior = .never
-        view.addSubview(serverScrollView)
+        configureSectionLabel(serverLabel, text: "SERVER")
+        view.addSubview(serverLabel)
+        configureHorizontalScroller(serverScrollView, stackView: serverStackView)
 
-        serverStackView.axis = .horizontal
-        serverStackView.alignment = .center
-        serverStackView.spacing = 8
-        serverStackView.distribution = .fill
-        serverScrollView.addSubview(serverStackView)
+        configureSectionLabel(consoleLabel, text: "CONSOLE")
+        view.addSubview(consoleLabel)
+        configureHorizontalScroller(consoleScrollView, stackView: consoleStackView)
 
         searchField.backgroundColor = R.Color.BackgroundSecondary
         searchField.textColor = R.Color.LabelPrimary
@@ -133,7 +156,7 @@ final class DiscoverViewController: BaseViewController {
         searchField.layer.cornerRadius = 13
         searchField.layer.borderWidth = 1
         searchField.layer.borderColor = R.Color.Border.cgColor
-        searchField.attributedPlaceholder = NSAttributedString(string: "Search your WebDAV games",
+        searchField.attributedPlaceholder = NSAttributedString(string: "Search games or versions",
                                                                attributes: [.foregroundColor: R.Color.LabelSecondary])
         searchField.returnKeyType = .search
         searchField.clearButtonMode = .whileEditing
@@ -145,8 +168,8 @@ final class DiscoverViewController: BaseViewController {
                                                     withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .medium)))
         searchIcon.tintColor = R.Color.LabelSecondary
         searchIcon.contentMode = .center
-        let leftView = UIView(frame: CGRect(x: 0, y: 0, width: 34, height: 40))
-        searchIcon.frame = CGRect(x: 12, y: 11, width: 18, height: 18)
+        let leftView = UIView(frame: CGRect(x: 0, y: 0, width: 38, height: 40))
+        searchIcon.frame = CGRect(x: 11, y: 10, width: 20, height: 20)
         leftView.addSubview(searchIcon)
         searchField.leftView = leftView
         searchField.leftViewMode = .always
@@ -207,8 +230,13 @@ final class DiscoverViewController: BaseViewController {
             make.leading.equalToSuperview().offset(R.Size.ContentSpaceLarge)
             make.trailing.lessThanOrEqualTo(refreshButton.snp.leading).offset(-8)
         }
+        serverLabel.snp.makeConstraints { make in
+            make.top.equalTo(statusLabel.snp.bottom).offset(11)
+            make.leading.equalToSuperview().offset(R.Size.ContentSpaceLarge)
+            make.trailing.lessThanOrEqualToSuperview().offset(-R.Size.ContentSpaceLarge)
+        }
         serverScrollView.snp.makeConstraints { make in
-            make.top.equalTo(statusLabel.snp.bottom).offset(12)
+            make.top.equalTo(serverLabel.snp.bottom).offset(6)
             make.leading.trailing.equalToSuperview()
             make.height.equalTo(32)
         }
@@ -219,13 +247,30 @@ final class DiscoverViewController: BaseViewController {
             make.bottom.equalTo(serverScrollView.contentLayoutGuide.snp.bottom)
             make.height.equalTo(serverScrollView.frameLayoutGuide.snp.height)
         }
+        consoleLabel.snp.makeConstraints { make in
+            make.top.equalTo(serverScrollView.snp.bottom).offset(8)
+            make.leading.equalToSuperview().offset(R.Size.ContentSpaceLarge)
+            make.trailing.lessThanOrEqualToSuperview().offset(-R.Size.ContentSpaceLarge)
+        }
+        consoleScrollView.snp.makeConstraints { make in
+            make.top.equalTo(consoleLabel.snp.bottom).offset(6)
+            make.leading.trailing.equalToSuperview()
+            make.height.equalTo(32)
+        }
+        consoleStackView.snp.makeConstraints { make in
+            make.leading.equalTo(consoleScrollView.contentLayoutGuide.snp.leading).offset(R.Size.ContentSpaceLarge)
+            make.trailing.equalTo(consoleScrollView.contentLayoutGuide.snp.trailing).offset(-R.Size.ContentSpaceLarge)
+            make.top.equalTo(consoleScrollView.contentLayoutGuide.snp.top)
+            make.bottom.equalTo(consoleScrollView.contentLayoutGuide.snp.bottom)
+            make.height.equalTo(consoleScrollView.frameLayoutGuide.snp.height)
+        }
         searchField.snp.makeConstraints { make in
-            make.top.equalTo(serverScrollView.snp.bottom).offset(10)
+            make.top.equalTo(consoleScrollView.snp.bottom).offset(10)
             make.leading.trailing.equalToSuperview().inset(R.Size.ContentSpaceLarge)
             make.height.equalTo(40)
         }
         sectionLabel.snp.makeConstraints { make in
-            make.top.equalTo(searchField.snp.bottom).offset(13)
+            make.top.equalTo(searchField.snp.bottom).offset(12)
             make.leading.equalToSuperview().offset(R.Size.ContentSpaceLarge)
         }
         countLabel.snp.makeConstraints { make in
@@ -246,6 +291,7 @@ final class DiscoverViewController: BaseViewController {
             make.top.equalTo(emptyLabel.snp.bottom).offset(12)
         }
         rebuildServerChips()
+        rebuildConsoleChips()
     }
 
     private func updateItemSize() {
@@ -285,17 +331,21 @@ final class DiscoverViewController: BaseViewController {
         scanTask?.cancel()
         self.servers = servers
         selectedServerID = nil
+        selectedConsoleKey = nil
         truncatedScan = false
         enrichmentQueue.removeAll()
         enrichmentQueuedIDs.removeAll()
 
         guard !servers.isEmpty else {
             allGames = []
-            filteredGames = []
+            allGroups = []
+            consoleOptions = []
+            filteredGroups = []
             isScanning = false
             activityIndicator.stopAnimating()
             statusLabel.text = "No WebDAV servers"
             rebuildServerChips()
+            rebuildConsoleChips()
             applyFilter()
             return
         }
@@ -303,6 +353,7 @@ final class DiscoverViewController: BaseViewController {
         isScanning = true
         statusLabel.text = "Scanning \(servers.count) server\(servers.count == 1 ? "" : "s")…"
         rebuildServerChips()
+        applyFilter()
         if allGames.isEmpty {
             showEmptyState("Scanning your WebDAV servers…", scanning: true)
             collectionView.reloadData()
@@ -326,7 +377,7 @@ final class DiscoverViewController: BaseViewController {
         let serverIndex = min(progress.serversDone + 1, max(1, progress.serversTotal))
         statusLabel.text = "Scanning \(serverIndex)/\(max(1, progress.serversTotal)) · \(progress.currentServer) · \(progress.gamesFound) games"
         if allGames.isEmpty {
-            showEmptyState("Scanning your WebDAV servers…\n\(progress.directoriesScanned) folders · \(progress.gamesFound) games found", scanning: true)
+            showEmptyState("Scanning your WebDAV games…\n\(progress.directoriesScanned) folders · \(progress.gamesFound) files found", scanning: true)
         }
     }
 
@@ -334,12 +385,23 @@ final class DiscoverViewController: BaseViewController {
         isScanning = false
         activityIndicator.stopAnimating()
         truncatedScan = result.truncated
-        allGames = result.games.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        allGames = result.games
+        allGroups = DiscoverGameGrouping.group(result.games)
+        updateConsoleOptions()
         if let selected = selectedServerID, !servers.contains(where: { $0.id == selected }) {
             selectedServerID = nil
         }
+        if let selected = selectedConsoleKey, !consoleOptions.contains(where: { $0.id == selected }) {
+            selectedConsoleKey = nil
+        }
         rebuildServerChips()
-        var statusParts = ["\(servers.count) server\(servers.count == 1 ? "" : "s")", "\(allGames.count) game\(allGames.count == 1 ? "" : "s")"]
+        rebuildConsoleChips()
+        var statusParts = ["\(servers.count) server\(servers.count == 1 ? "" : "s")",
+                           "\(allGroups.count) game\(allGroups.count == 1 ? "" : "s")"]
+        let duplicateGroups = allGroups.filter(\.isDuplicateGroup).count
+        if duplicateGroups > 0 {
+            statusParts.append("\(duplicateGroups) duplicate group\(duplicateGroups == 1 ? "" : "s")")
+        }
         if truncatedScan { statusParts.append("partial scan") }
         statusLabel.text = statusParts.joined(separator: " · ")
         applyFilter()
@@ -350,38 +412,75 @@ final class DiscoverViewController: BaseViewController {
         }
     }
 
-    // MARK: - Server chips and filtering
+    // MARK: - Server/console chips and filtering
 
     private func rebuildServerChips() {
         serverStackView.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        let counts = Dictionary(grouping: allGames, by: \.serverID).mapValues(\.count)
-        let allChip = makeChip(title: "All servers \(allGames.count)", serverID: nil, selected: selectedServerID == nil)
-        serverStackView.addArrangedSubview(allChip)
+        let isEmpty = servers.isEmpty
+        serverLabel.isHidden = isEmpty
+        serverScrollView.isHidden = isEmpty
         for server in servers {
-            let count = counts[server.id] ?? 0
-            let chip = makeChip(title: "\(server.name) \(count)", serverID: server.id, selected: selectedServerID == server.id)
+            let count = allGroups.reduce(0) { partial, group in
+                partial + (group.versions.contains(where: { $0.serverID == server.id }) ? 1 : 0)
+            }
+            let chip = DiscoverChip(title: "\(server.name) \(count)", image: nil, selected: selectedServerID == server.id)
+            chip.addAction(UIAction { [weak self] _ in
+                guard let self else { return }
+                self.selectedServerID = self.selectedServerID == server.id ? nil : server.id
+                self.rebuildServerChips()
+                self.applyFilter()
+            }, for: .touchUpInside)
             serverStackView.addArrangedSubview(chip)
         }
     }
 
-    private func makeChip(title: String, serverID: Int?, selected: Bool) -> UIButton {
-        let button = UIButton(type: .system)
-        button.setTitle(title, for: .normal)
-        button.titleLabel?.font = R.Font.Footnote(emphasis: true)
-        button.setTitleColor(selected ? .white : R.Color.LabelSecondary, for: .normal)
-        button.backgroundColor = selected ? R.Color.Red : R.Color.BackgroundSecondary
-        button.layer.cornerRadius = 16
-        button.layer.borderWidth = selected ? 0 : 1
-        button.layer.borderColor = R.Color.Border.cgColor
-        button.contentEdgeInsets = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 12)
-        button.heightAnchor.constraint(equalToConstant: 32).isActive = true
-        button.addAction(UIAction { [weak self] _ in
+    private func updateConsoleOptions() {
+        var bucket: [String: (title: String, gameType: GameType?, count: Int)] = [:]
+        for group in allGroups {
+            let key = group.consoleKey
+            if var existing = bucket[key] {
+                existing.count += 1
+                bucket[key] = existing
+            } else {
+                let concrete = group.representative.hasConcreteGameType ? group.gameType : nil
+                bucket[key] = (group.consoleTitle, concrete, 1)
+            }
+        }
+        consoleOptions = bucket.map { entry in
+            DiscoverConsoleOption(id: entry.key, title: entry.value.title, count: entry.value.count, gameType: entry.value.gameType)
+        }.sorted { lhs, rhs in
+            if lhs.count != rhs.count { return lhs.count > rhs.count }
+            return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+        }
+    }
+
+    private func rebuildConsoleChips() {
+        consoleStackView.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        let isEmpty = consoleOptions.isEmpty
+        consoleLabel.isHidden = isEmpty
+        consoleScrollView.isHidden = isEmpty
+        guard !isEmpty else { return }
+
+        let allChip = DiscoverChip(title: "All consoles", image: nil, selected: selectedConsoleKey == nil)
+        allChip.addAction(UIAction { [weak self] _ in
             guard let self else { return }
-            self.selectedServerID = serverID
-            self.rebuildServerChips()
+            self.selectedConsoleKey = nil
+            self.rebuildConsoleChips()
             self.applyFilter()
         }, for: .touchUpInside)
-        return button
+        consoleStackView.addArrangedSubview(allChip)
+
+        for option in consoleOptions {
+            let badge = option.gameType.flatMap { DiscoverArtwork.consoleBadge(for: $0) }
+            let chip = DiscoverChip(title: "\(option.title) \(option.count)", image: badge, selected: selectedConsoleKey == option.id)
+            chip.addAction(UIAction { [weak self] _ in
+                guard let self else { return }
+                self.selectedConsoleKey = option.id
+                self.rebuildConsoleChips()
+                self.applyFilter()
+            }, for: .touchUpInside)
+            consoleStackView.addArrangedSubview(chip)
+        }
     }
 
     @objc private func searchTextChanged() {
@@ -390,30 +489,35 @@ final class DiscoverViewController: BaseViewController {
 
     private func applyFilter() {
         let query = (searchField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        var filtered = allGames
+        var filtered = allGroups
         if let selectedServerID {
-            filtered = filtered.filter { $0.serverID == selectedServerID }
-        }
-        if !query.isEmpty {
-            let needle = query.lowercased()
-            filtered = filtered.filter {
-                $0.title.lowercased().contains(needle)
-                    || $0.fileName.lowercased().contains(needle)
-                    || $0.platformName.lowercased().contains(needle)
+            filtered = filtered.filter { group in
+                group.versions.contains(where: { $0.serverID == selectedServerID })
             }
         }
-        filteredGames = filtered
+        if let selectedConsoleKey {
+            filtered = filtered.filter { $0.consoleKey == selectedConsoleKey }
+        }
+        if !query.isEmpty {
+            filtered = filtered.filter { $0.matches(query: query) }
+        }
+        filteredGroups = filtered
         countLabel.text = "\(filtered.count) found"
+        if let selectedConsoleKey, let option = consoleOptions.first(where: { $0.id == selectedConsoleKey }) {
+            sectionLabel.text = option.title
+        } else {
+            sectionLabel.text = "All games"
+        }
 
         if filtered.isEmpty {
             if servers.isEmpty {
                 showEmptyState("No WebDAV servers configured\nAdd one in Import → WebDav, then come back.", scanning: false)
             } else if isScanning && allGames.isEmpty {
                 showEmptyState("Scanning your WebDAV servers…", scanning: true)
-            } else if allGames.isEmpty {
+            } else if allGroups.isEmpty {
                 showEmptyState("No games found\nCheck the WebDAV folder path or pull refresh.", scanning: false)
             } else {
-                showEmptyState("No games match your search.", scanning: false)
+                showEmptyState("No games match your filters.", scanning: false)
             }
         } else {
             emptyLabel.isHidden = true
@@ -437,54 +541,50 @@ final class DiscoverViewController: BaseViewController {
 
     // MARK: - Lazy enrichment
 
-    private func requestEnrichmentIfNeeded(for game: DiscoverRemoteGame) {
-        guard enrichments[game.id] == nil,
-              !enrichmentInFlight.contains(game.id),
-              !enrichmentQueuedIDs.contains(game.id) else { return }
+    private func requestEnrichmentIfNeeded(for group: DiscoverGameGroup) {
+        guard enrichments[group.id] == nil,
+              !enrichmentInFlight.contains(group.id),
+              !enrichmentQueuedIDs.contains(group.id) else { return }
         guard enrichmentQueue.count < 40 else { return }
-        enrichmentQueue.append(game)
-        enrichmentQueuedIDs.insert(game.id)
+        enrichmentQueue.append(group)
+        enrichmentQueuedIDs.insert(group.id)
         pumpEnrichment()
     }
 
     private func pumpEnrichment() {
         while enrichmentInFlight.count < 3, !enrichmentQueue.isEmpty {
-            let game = enrichmentQueue.removeFirst()
-            enrichmentQueuedIDs.remove(game.id)
-            if enrichments[game.id] != nil { continue }
-            enrichmentInFlight.insert(game.id)
+            let group = enrichmentQueue.removeFirst()
+            enrichmentQueuedIDs.remove(group.id)
+            if enrichments[group.id] != nil { continue }
+            enrichmentInFlight.insert(group.id)
             Task { [weak self] in
-                let enrichment = await DiscoverEnrichmentLoader.load(game: game)
+                let enrichment = await DiscoverEnrichmentLoader.load(group: group)
                 await MainActor.run { [weak self] in
                     guard let self else { return }
-                    self.enrichments[game.id] = enrichment
-                    self.enrichmentInFlight.remove(game.id)
-                    self.updateVisibleCell(gameID: game.id)
+                    self.enrichments[group.id] = enrichment
+                    self.enrichmentInFlight.remove(group.id)
+                    self.updateVisibleCell(groupID: group.id)
                     self.pumpEnrichment()
                 }
             }
         }
     }
 
-    private func updateVisibleCell(gameID: String) {
-        guard let game = filteredGames.first(where: { $0.id == gameID }) else { return }
+    private func updateVisibleCell(groupID: String) {
+        guard let group = filteredGroups.first(where: { $0.id == groupID }) else { return }
         for cell in collectionView.visibleCells {
-            guard let gameCell = cell as? DiscoverGameCell, gameCell.representedGameID == gameID else { continue }
-            gameCell.configure(game: game, enrichment: enrichments[gameID], coverSize: coverSize())
+            guard let gameCell = cell as? DiscoverGameCell, gameCell.representedGroupID == groupID else { continue }
+            gameCell.configure(group: group, enrichment: enrichments[groupID], coverSize: coverSize())
         }
     }
 
     // MARK: - Detail / import
 
-    private func openDetail(for game: DiscoverRemoteGame) {
-        guard let server = servers.first(where: { $0.id == game.serverID }) else {
-            UIView.makeToast(message: "WebDAV server is no longer configured.")
-            return
-        }
-        requestEnrichmentIfNeeded(for: game)
-        let detail = DiscoverDetailViewController(game: game, server: server, enrichment: enrichments[game.id])
-        detail.onDownload = { [weak self] game, presenter in
-            self?.downloadAndImport(game: game, server: server, presenter: presenter)
+    private func openDetail(for group: DiscoverGameGroup) {
+        requestEnrichmentIfNeeded(for: group)
+        let detail = DiscoverDetailViewController(group: group, servers: servers, enrichment: enrichments[group.id])
+        detail.onDownload = { [weak self] version, server, presenter in
+            self?.downloadAndImport(game: version, server: server, presenter: presenter)
         }
         present(detail, animated: true)
     }
@@ -520,27 +620,27 @@ final class DiscoverViewController: BaseViewController {
 
 extension DiscoverViewController: UICollectionViewDataSource, UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        filteredGames.count
+        filteredGroups.count
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        let game = filteredGames[indexPath.item]
+        let group = filteredGroups[indexPath.item]
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: DiscoverGameCell.reuseIdentifier, for: indexPath) as! DiscoverGameCell
-        cell.configure(game: game, enrichment: enrichments[game.id], coverSize: coverSize())
+        cell.configure(group: group, enrichment: enrichments[group.id], coverSize: coverSize())
         cell.isFocusable = true
         cell.focusEffectStyle = .roundCorner
         cell.onFocusConfirm = { [weak self] in
-            self?.openDetail(for: game)
+            self?.openDetail(for: group)
             return true
         }
-        requestEnrichmentIfNeeded(for: game)
+        requestEnrichmentIfNeeded(for: group)
         return cell
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        guard filteredGames.indices.contains(indexPath.item) else { return }
+        guard filteredGroups.indices.contains(indexPath.item) else { return }
         collectionView.deselectItem(at: indexPath, animated: true)
-        openDetail(for: filteredGames[indexPath.item])
+        openDetail(for: filteredGroups[indexPath.item])
     }
 }
 
@@ -548,5 +648,77 @@ extension DiscoverViewController: UITextFieldDelegate {
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
         textField.resignFirstResponder()
         return true
+    }
+}
+
+// MARK: - Filter chip
+
+private final class DiscoverChip: UIControl {
+    private let stackView = UIStackView()
+    private let logoView = UIImageView()
+    private let titleLabel = UILabel()
+    private let logoSize = CGSize(width: 48, height: 20)
+    private let hasLogo: Bool
+
+    init(title: String, image: UIImage?, selected: Bool) {
+        hasLogo = image != nil
+        super.init(frame: .zero)
+        layer.cornerRadius = 16
+        layer.borderWidth = 1
+        clipsToBounds = true
+        isFocusable = true
+        focusEffectStyle = .roundCorner
+        heightAnchor.constraint(equalToConstant: 32).isActive = true
+
+        stackView.axis = .horizontal
+        stackView.alignment = .center
+        stackView.spacing = 5
+        stackView.isUserInteractionEnabled = false
+        addSubview(stackView)
+
+        if let image {
+            logoView.image = image
+            logoView.contentMode = .scaleAspectFit
+            logoView.isUserInteractionEnabled = false
+            stackView.addArrangedSubview(logoView)
+            logoView.snp.makeConstraints { make in
+                make.width.equalTo(logoSize.width)
+                make.height.equalTo(logoSize.height)
+            }
+        }
+
+        titleLabel.text = title
+        titleLabel.font = R.Font.Footnote(emphasis: true)
+        titleLabel.numberOfLines = 1
+        titleLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        stackView.addArrangedSubview(titleLabel)
+
+        stackView.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(10)
+            make.trailing.equalToSuperview().offset(-10)
+            make.centerY.equalToSuperview()
+        }
+        applyAppearance(selected: selected)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override var intrinsicContentSize: CGSize {
+        let logoWidth = hasLogo ? logoSize.width + stackView.spacing : 0
+        let textWidth = ceil(titleLabel.intrinsicContentSize.width)
+        return CGSize(width: 20 + logoWidth + textWidth, height: 32)
+    }
+
+    private func applyAppearance(selected: Bool) {
+        backgroundColor = selected ? R.Color.Red : R.Color.BackgroundSecondary
+        layer.borderWidth = selected ? 0 : 1
+        layer.borderColor = R.Color.Border.cgColor
+        titleLabel.textColor = selected ? .white : R.Color.LabelSecondary
+        accessibilityLabel = titleLabel.text
+        var traits: UIAccessibilityTraits = .button
+        if selected { traits.insert(.selected) }
+        accessibilityTraits = traits
     }
 }

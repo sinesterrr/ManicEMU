@@ -108,6 +108,150 @@ enum DiscoverPlatformResolver {
     }
 }
 
+
+extension DiscoverPlatformResolver {
+    /// Case/accent/punctuation-insensitive title used to group duplicate versions.
+    static func groupingTitleKey(from title: String) -> String {
+        let folded = title.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive],
+                                   locale: Locale(identifier: "en_US_POSIX"))
+        let key = String(folded.filter { $0.isLetter || $0.isNumber })
+        return key.isEmpty ? title.lowercased() : key
+    }
+
+    /// Region/edition/revision tags from parenthesised or bracketed filename text.
+    /// e.g. "Pokemon Emerald (USA, Rev 1).gba" -> ["USA", "Rev 1"].
+    static func versionTags(from fileName: String) -> [String] {
+        let base = (fileName as NSString).deletingPathExtension
+        guard let regex = try? NSRegularExpression(pattern: #"[\(\[\{]([^\)\]\}]+)[\)\]\}]"#) else { return [] }
+        let ns = base as NSString
+        var tags: [String] = []
+        for match in regex.matches(in: base, range: NSRange(location: 0, length: ns.length)) {
+            guard match.numberOfRanges > 1 else { continue }
+            let inside = ns.substring(with: match.range(at: 1))
+            let parts = inside
+                .split(whereSeparator: { ",;+".contains($0) })
+                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            for part in parts {
+                if !tags.contains(where: { $0.caseInsensitiveCompare(part) == .orderedSame }) {
+                    tags.append(part)
+                }
+            }
+        }
+        return tags
+    }
+}
+
+// MARK: - Duplicate grouping and version ordering
+
+enum DiscoverVersionOrdering {
+    /// Best default version first: preferred region, higher revision, cue/disc images over plain tracks.
+    static func bestFirst(_ versions: [DiscoverRemoteGame]) -> [DiscoverRemoteGame] {
+        versions.sorted { lhs, rhs in
+            let leftScore = score(lhs)
+            let rightScore = score(rhs)
+            if leftScore != rightScore { return leftScore > rightScore }
+            let nameOrder = lhs.fileName.localizedCaseInsensitiveCompare(rhs.fileName)
+            if nameOrder != .orderedSame { return nameOrder == .orderedAscending }
+            if lhs.serverID != rhs.serverID { return lhs.serverID < rhs.serverID }
+            return lhs.relativePath.localizedCaseInsensitiveCompare(rhs.relativePath) == .orderedAscending
+        }
+    }
+
+    private static func score(_ game: DiscoverRemoteGame) -> Int {
+        var score = 0
+        let tags = game.versionTags.map { $0.lowercased() }
+        let haystack = (tags + [game.fileName.lowercased()]).joined(separator: " ")
+        let prefersUS = Locale.prefersUS
+
+        if haystack.contains("world") { score += 12 }
+        if haystack.contains("usa") || haystack.contains("(u)") || haystack.contains("us,") {
+            score += prefersUS ? 14 : 8
+        }
+        if haystack.contains("europe") || haystack.contains("eur") || haystack.contains("(e)") {
+            score += prefersUS ? 8 : 14
+        }
+        if haystack.contains("japan") || haystack.contains("(j)") || haystack.contains("jp,") {
+            score += 4
+        }
+        if haystack.contains("beta") || haystack.contains("proto") || haystack.contains("demo") || haystack.contains("sample") {
+            score -= 20
+        }
+        if let revRange = haystack.range(of: #"rev(?:ision)?\s*([0-9]+)"#, options: .regularExpression) {
+            let match = String(haystack[revRange])
+            let digits = String(match.filter { $0.isNumber })
+            if let rev = Int(digits) { score += min(rev, 5) }
+        }
+        switch game.fileExtension {
+        case "cue": score += 3
+        case "chd", "iso", "rvz", "wbfs", "nsp", "xci", "3ds", "cia": score += 2
+        case "bin", "img": score += 1
+        default: break
+        }
+        if game.sourceFiles.count > 1 { score += 1 }
+        return score
+    }
+}
+
+enum DiscoverGameGrouping {
+    /// Group all versions by normalized title + console, across every server and directory.
+    static func group(_ games: [DiscoverRemoteGame]) -> [DiscoverGameGroup] {
+        var buckets: [String: [DiscoverRemoteGame]] = [:]
+        for game in games {
+            let titleKey = DiscoverPlatformResolver.groupingTitleKey(from: game.title)
+            let key = "\(titleKey)|\(game.consoleKey)"
+            buckets[key, default: []].append(game)
+        }
+
+        let groups: [DiscoverGameGroup] = buckets.map { entry in
+            let ordered = DiscoverVersionOrdering.bestFirst(entry.value)
+            let representative = ordered[0]
+            return DiscoverGameGroup(id: entry.key,
+                                     title: representative.title,
+                                     gameType: representative.gameType,
+                                     platformName: representative.platformName,
+                                     versions: ordered)
+        }
+        return groups.sorted { lhs, rhs in
+            let titleOrder = lhs.title.localizedCaseInsensitiveCompare(rhs.title)
+            if titleOrder != .orderedSame { return titleOrder == .orderedAscending }
+            return lhs.consoleTitle.localizedCaseInsensitiveCompare(rhs.consoleTitle) == .orderedAscending
+        }
+    }
+}
+
+// MARK: - Console artwork
+
+enum DiscoverArtwork {
+    private static var badgeCache: [String: UIImage] = [:]
+
+    /// Small light capsule with the app's bundled console wordmark (GameType.brandImage).
+    static func consoleBadge(for gameType: GameType, size: CGSize = CGSize(width: 48, height: 20)) -> UIImage? {
+        guard let brand = gameType.brandImage, brand.size.width > 0, brand.size.height > 0 else { return nil }
+        let key = "\(gameType.rawValue)_\(Int(size.width))x\(Int(size.height))"
+        if let cached = badgeCache[key] { return cached }
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = ApplicationSceneDelegate.applicationScene?.screen.scale ?? 2
+        format.opaque = false
+        let rendered = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            let rect = CGRect(origin: .zero, size: size)
+            UIColor.white.withAlphaComponent(0.94).setFill()
+            UIBezierPath(roundedRect: rect, cornerRadius: size.height * 0.3).fill()
+            let inset = rect.insetBy(dx: 4, dy: 3.5)
+            let ratio = min(inset.width / brand.size.width, inset.height / brand.size.height)
+            let drawSize = CGSize(width: brand.size.width * ratio, height: brand.size.height * ratio)
+            let drawRect = CGRect(x: rect.midX - drawSize.width / 2,
+                                  y: rect.midY - drawSize.height / 2,
+                                  width: drawSize.width,
+                                  height: drawSize.height)
+            brand.draw(in: drawRect)
+        }
+        badgeCache[key] = rendered
+        return rendered
+    }
+}
+
 // MARK: - Scanner
 
 @MainActor
@@ -340,9 +484,9 @@ enum DiscoverDownloadError: LocalizedError {
 // MARK: - Lazy metadata and cover lookup
 
 enum DiscoverEnrichmentLoader {
-    static func load(game: DiscoverRemoteGame) async -> DiscoverEnrichment {
-        async let metadata = loadMetadata(title: game.title)
-        async let cover = loadCover(game: game)
+    static func load(group: DiscoverGameGroup) async -> DiscoverEnrichment {
+        async let metadata = loadMetadata(title: group.title)
+        async let cover = loadCover(group: group)
         let resolvedMetadata = await metadata
         let resolvedCover = await cover
         return DiscoverEnrichment(metadata: resolvedMetadata, coverURL: resolvedCover)
@@ -360,14 +504,13 @@ enum DiscoverEnrichmentLoader {
         return best.map { DiscoverMetadata($0) }
     }
 
-    private static func loadCover(game: DiscoverRemoteGame) async -> URL? {
-        guard game.gameType.rawValue != GameType.unknown.rawValue,
-              game.gameType.rawValue != GameType.notSupport.rawValue,
-              game.gameType.rawValue != GameType.flash.rawValue else { return nil }
-        let match = OnlineCoverManager.CoverMatch(gameType: game.gameType,
-                                                  gameID: "discover:\(game.id)",
-                                                  gameName: game.title,
-                                                  fileExtension: game.fileExtension)
+    private static func loadCover(group: DiscoverGameGroup) async -> URL? {
+        guard group.representative.hasConcreteGameType,
+              group.gameType.rawValue != GameType.flash.rawValue else { return nil }
+        let match = OnlineCoverManager.CoverMatch(gameType: group.gameType,
+                                                  gameID: "discover:\(group.id)",
+                                                  gameName: group.title,
+                                                  fileExtension: group.fileExtension)
         return await withCheckedContinuation { (continuation: CheckedContinuation<URL?, Never>) in
             OnlineCoverManager.MatchOperation.searchCovers(coverMatch: match,
                                                             fetchOne: true,

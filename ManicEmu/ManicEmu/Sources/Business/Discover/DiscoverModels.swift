@@ -23,12 +23,6 @@ struct DiscoverServer: Identifiable, Hashable {
               let scheme = service.scheme, !scheme.isEmpty,
               let host = service.host, !host.isEmpty else { return nil }
         self.id = service.id
-        self.scheme = scheme
-        self.host = host
-        self.port = service.port
-        self.path = service.path
-        self.user = service.user
-        self.password = service.password
         let detail = (service.detail ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if detail.isEmpty {
             var fallback = host
@@ -38,6 +32,12 @@ struct DiscoverServer: Identifiable, Hashable {
         } else {
             self.name = detail
         }
+        self.scheme = scheme
+        self.host = host
+        self.port = service.port
+        self.path = service.path
+        self.user = service.user
+        self.password = service.password
     }
 }
 
@@ -47,6 +47,7 @@ struct DiscoverSourceFile: Hashable {
     let fileSize: Int64
 }
 
+/// One downloadable file set: a single ROM or a .cue plus its track companions.
 struct DiscoverRemoteGame: Identifiable, Hashable {
     let id: String
     let serverID: Int
@@ -60,6 +61,81 @@ struct DiscoverRemoteGame: Identifiable, Hashable {
 
     var fileName: String { sourceFiles.first?.name ?? (relativePath as NSString).lastPathComponent }
     var fileExtension: String { (fileName as NSString).pathExtension.lowercased() }
+    var versionTitle: String { (fileName as NSString).deletingPathExtension }
+    var versionTags: [String] { DiscoverPlatformResolver.versionTags(from: fileName) }
+    var versionShortLabel: String {
+        let tags = versionTags
+        if !tags.isEmpty {
+            return tags.prefix(2).joined(separator: ", ")
+        }
+        return fileExtension.isEmpty ? versionTitle : fileExtension.uppercased()
+    }
+
+    var hasConcreteGameType: Bool {
+        gameType.rawValue != GameType.unknown.rawValue && gameType.rawValue != GameType.notSupport.rawValue
+    }
+
+    var consoleKey: String {
+        hasConcreteGameType ? "type:\(gameType.rawValue)" : "platform:\(platformName.lowercased())"
+    }
+
+    var consoleTitle: String {
+        if hasConcreteGameType {
+            let name = gameType.localizedShortName
+            if !name.isEmpty { return name }
+        }
+        return platformName.isEmpty ? "ROM" : platformName
+    }
+}
+
+/// A display card: duplicates of the same title on the same console are grouped here.
+/// `versions` is ordered best-match first.
+struct DiscoverGameGroup: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let gameType: GameType
+    let platformName: String
+    let versions: [DiscoverRemoteGame]
+
+    var representative: DiscoverRemoteGame { versions[0] }
+    var versionCount: Int { versions.count }
+    var serverNames: [String] {
+        var seen = Set<Int>()
+        var names: [String] = []
+        for version in versions where seen.insert(version.serverID).inserted {
+            names.append(version.serverName)
+        }
+        return names
+    }
+    var serverSummary: String {
+        if serverNames.count <= 1 { return serverNames.first ?? representative.serverName }
+        return "\(serverNames.count) servers"
+    }
+    var consoleKey: String { representative.consoleKey }
+    var consoleTitle: String { representative.consoleTitle }
+    var fileExtension: String { representative.fileExtension }
+    var fileSize: Int64 { representative.fileSize }
+    var relativePath: String { representative.relativePath }
+    var isDuplicateGroup: Bool { versions.count > 1 }
+
+    func matches(query: String) -> Bool {
+        guard !query.isEmpty else { return true }
+        let needle = query.lowercased()
+        if title.lowercased().contains(needle) { return true }
+        if platformName.lowercased().contains(needle) { return true }
+        return versions.contains { version in
+            version.fileName.lowercased().contains(needle)
+                || version.serverName.lowercased().contains(needle)
+                || version.relativePath.lowercased().contains(needle)
+        }
+    }
+}
+
+struct DiscoverConsoleOption: Hashable {
+    let id: String
+    let title: String
+    let count: Int
+    let gameType: GameType?
 }
 
 struct DiscoverMetadata: Hashable {
