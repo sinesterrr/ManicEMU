@@ -129,11 +129,21 @@ global setting **Settings → Advanced → Force iPhone rumble** (stored as
   `-sdk iphoneos` broke R.swift/RswiftResources; fixed in `d61aa33`.  Attempt 2
   (`51666746666`, `d61aa33`) reached Swift compile and failed on
   `SettingsListView.swift:560` (optional `Bool?` passed to
-  `manic_set_force_phone_rumble`); fixed to `value ?? false`.  Fork Sync Upstream
-  had not fired on its 6-hour schedule at that point; a manual dispatch
-  (`51718110058`) was queued and upstream main (`3a65aa1`) was already contained
-  in fork main (no upstream changes to merge).  Update this section after the next
-  build/release and owner testing.
+  `manic_set_force_phone_rumble`); fixed to `value ?? false` in `2dd6bf3`.
+  Attempt 3 (`51718155032`, `2dd6bf3`) **build, ad-hoc signing, packaging and
+  release all succeeded**: release `fork-v2.1.1` published at 2026-12-25 04:08 UTC
+  with `ManicEMU.v2.1.1.SideloadJIT.ipa` (322,942,527 bytes, sha256
+  `803b5be55758aedbf52988efc63d4fa79acdf6e2569635e55d3a65b8892af7c6`) and
+  `.sha256`.  Its post-build step 8 failed only because `Scripts/` is ignored by
+  upstream `.gitignore`, so `Scripts/fork-update-source.py` was not tracked; fixed
+  by force-adding the script (`2c838ed`, `[skip ci]`), and the step was run
+  manually to add 2.1.1 to fork `sidestore`.  Central `Update SideStore source`
+  dispatch `51725452960` then put `Manic EMU 2.1.1` into the combined source with
+  download URL:
+  `https://github.com/sinesterrr/ManicEMU/releases/download/fork-v2.1.1/ManicEMU.v2.1.1.SideloadJIT.ipa`.
+  Fork Sync Upstream manual dispatch `51718110058` succeeded; upstream main
+  (`3a65aa1`) was already contained in fork main.  Owner still needs to test
+  Force iPhone rumble on device.
 
 ## Validation notes
 
