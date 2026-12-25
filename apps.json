@@ -17,7 +17,18 @@
       "iconURL": "https://raw.githubusercontent.com/sinesterrr/ManicEMU/main/ManicEmu/ManicEmu/Resources/Assets.xcassets/AppIcon.appiconset/1024.png",
       "tintColor": "#EFB15A",
       "category": "games",
-      "versions": [],
+      "versions": [
+        {
+          "version": "2.1.1",
+          "buildVersion": "20101",
+          "date": "2026-12-25T04:34:56Z",
+          "localizedDescription": "Fork build 2.1.1 (upstream 2.1.0)\n\n- Global setting: Force iPhone rumble (Settings > Advanced).\n- Game rumble plays on the iPhone Taptic Engine instead of a controller that reports haptics without motors (e.g. GameSir X5 Lite).\n- Based on Manic EMU upstream main.",
+          "downloadURL": "https://github.com/sinesterrr/ManicEMU/releases/download/fork-v2.1.1/ManicEMU.v2.1.1.SideloadJIT.ipa",
+          "size": 322942527,
+          "sha256": "803b5be55758aedbf52988efc63d4fa79acdf6e2569635e55d3a65b8892af7c6",
+          "minOSVersion": "15.0"
+        }
+      ],
       "appPermissions": {
         "entitlements": [
           "com.apple.developer.kernel.extended-virtual-addressing",
