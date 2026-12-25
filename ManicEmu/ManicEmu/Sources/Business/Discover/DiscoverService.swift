@@ -343,8 +343,9 @@ enum DiscoverEnrichmentLoader {
     static func load(game: DiscoverRemoteGame) async -> DiscoverEnrichment {
         async let metadata = loadMetadata(title: game.title)
         async let cover = loadCover(game: game)
-        let values = await (metadata, cover)
-        return DiscoverEnrichment(metadata: values.0, coverURL: values.1)
+        let resolvedMetadata = await metadata
+        let resolvedCover = await cover
+        return DiscoverEnrichment(metadata: resolvedMetadata, coverURL: resolvedCover)
     }
 
     private static func loadMetadata(title: String) async -> DiscoverMetadata? {

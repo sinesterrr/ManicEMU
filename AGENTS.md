@@ -60,6 +60,58 @@ global setting **Settings → Advanced → Force iPhone rumble** (stored as
   enables the existing Libretro rumble switch automatically when ON.  For a normal
   controller with real motors, turn the setting off.
 
+## Discover tab (WebDAV browser)
+
+Personal fork feature added on 2026-12-25.  Home now has four tabs: Games, Discover,
+Import, Settings (Discover sits next to Games; the custom `HomeTabBar` was made
+width-aware for four bars and RTL order maps Games↔Settings, Discover↔Import).
+
+- `Sources/Business/Discover/DiscoverModels.swift`: `DiscoverServer` snapshots an
+  `ImportService` of type `.webdav` (including credentials), plus lightweight
+  `DiscoverRemoteGame`, `DiscoverSourceFile`, `DiscoverMetadata`, `DiscoverEnrichment`.
+- `DiscoverService.swift`:
+  - `DiscoverPlatformResolver`: maps file extension via `GameType(fileExtension:)` and
+    folder-name aliases for multi-platform extensions (`.iso`, `.chd`, `.bin`, `.zip`,
+    etc.); cleans tags such as `(USA)`/`[!]` from titles.  `.cue` files are primary
+    cards and group sibling `.bin`/`.img`/audio tracks; `.m3u`/`.ccd`/`.sub`/`.sbi`
+    are skipped.
+  - `DiscoverWebDAVScanner`: `@MainActor` sequential WebDAV scan using
+    `WebDavKit.WebDAV.listFiles(atPath:)` over `ImportService` `.webdav` entries.
+    Limits: depth 6, 700 directories and 8000 games per server; skips hidden files
+    and BIOS/save/system-like folders; progress updates; `truncated`/failed server
+    reporting.  No ROM bytes downloaded during scan.  `download(game:server:)` fetches
+    all source files of a card (with WebDAV `authorizedRequest(path:method:.get)`)
+    into a temp directory and returns local URLs for `FilesImporter.importFiles`.
+  - `DiscoverEnrichmentLoader`: metadata from bundled `GameMetadataKit.searchGameInfo`
+    (by cleaned title, local SQLite) and one cover URL from
+    `OnlineCoverManager.MatchOperation.searchCovers(..., persistentedTranslation:
+    false)`; flash covers are skipped to avoid touching Realm off-main.
+- `DiscoverGameCell.swift`: two-line title, platform/year/genre meta, server badge,
+  4:5 cover; Kingfisher `DownsamplingImageProcessor`, lazy cover loading only when a
+  cell is requested.  `DiscoverViewController.configureImageCacheIfNeeded()` caps
+  Kingfisher disk cache at 80 MB / memory at 24 MB.
+- `DiscoverViewController.swift`: same dark Manic EMU theme (`R.Color`, `R.Font`,
+  SnapKit); header with refresh button, server filter chips (`All servers` + each
+  WebDAV service with count), search field, 2-column phone grid (4 columns on
+  iPad/width > 600), empty/scanning states, focusable cells/collection for FocusKit.
+  Metadata/cover lookups are queued with max 3 in flight and cache in
+  `enrichments`; only visible cards request them.  `refreshIfNeeded()` is called
+  from `HomeViewController` when the Discover tab is selected and compares server
+  snapshots so tab switches don't rescan.
+- `DiscoverDetailViewController.swift`: page-sheet detail (title, cover, platform,
+  year, genre, developer/publisher, overview, server/path, metadata boxes,
+  `Download & Import` button); download runs in `DiscoverViewController`, dismisses
+  the sheet, calls `FilesImporter.importFiles` with the temp URLs and cleans up.
+- Files are in the Xcode group `Business/Discover` and all seven app targets
+  (Simulator, Sideload, Release, Debug, SideloadWithWatch, TV, TVSideload).
+- No new localization keys: Discover UI strings are English literals in this fork.
+- Known limits: WebDAV scan is manual/on-first-tab-open + refresh (no background or
+  scheduled rescan); metadata/cover matching is filename-based until import; no
+  streaming (downloads first); unknown-platform disc files rely on folder aliases;
+  scan caps may skip huge per-game-folder trees; `PurchaseManager.isMember` gating
+  only exists in the existing Import flow; Discover reads configured services
+  directly.
+
 ## Fork CI, releases and SideStore
 
 - `fork-vX.Y.Z` release tags (never `v*`, to avoid upstream tag semantics).  The fork
@@ -144,6 +196,10 @@ global setting **Settings → Advanced → Force iPhone rumble** (stored as
   Fork Sync Upstream manual dispatch `51718110058` succeeded; upstream main
   (`3a65aa1`) was already contained in fork main.  Owner still needs to test
   Force iPhone rumble on device.
+- Release `fork-v2.1.2` published after the launch-crash fix (moved
+  `Settings.defalut` read after `Database.setup` in `ApplicationSceneDelegate`);
+  Discover tab was then implemented on main (`eaf2aa9`) and its first build is
+  being validated.
 
 ## Validation notes
 

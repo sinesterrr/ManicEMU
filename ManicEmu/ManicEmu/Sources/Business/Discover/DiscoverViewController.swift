@@ -215,7 +215,8 @@ final class DiscoverViewController: BaseViewController {
         serverStackView.snp.makeConstraints { make in
             make.leading.equalTo(serverScrollView.contentLayoutGuide.snp.leading).offset(R.Size.ContentSpaceLarge)
             make.trailing.equalTo(serverScrollView.contentLayoutGuide.snp.trailing).offset(-R.Size.ContentSpaceLarge)
-            make.top.bottom.equalTo(serverScrollView.contentLayoutGuide)
+            make.top.equalTo(serverScrollView.contentLayoutGuide.snp.top)
+            make.bottom.equalTo(serverScrollView.contentLayoutGuide.snp.bottom)
             make.height.equalTo(serverScrollView.frameLayoutGuide.snp.height)
         }
         searchField.snp.makeConstraints { make in
