@@ -23,6 +23,7 @@ struct SettingItem {
              onlinePlay,
              rumble,
              forcePhoneRumble,
+             downloadWorkers,
              skinSound,
              retro,
              triggerPro,
@@ -124,6 +125,9 @@ struct SettingItem {
                 .skinSound,
                 .appearance:
             return nil
+
+        case .downloadWorkers:
+            return .chevron(ASChevron(title: "\(ArchiveDownloadSettings.workerCount)"))
             
         case .clearCache:
             return .chevron(ASChevron(title: CacheManager.totleSize))
@@ -144,6 +148,8 @@ struct SettingItem {
             [R.Color.Orange]
         case .autoSaveState, .rumble, .forcePhoneRumble, .feedback, .resetTips:
             [R.Color.Green]
+        case .downloadWorkers:
+            [R.Color.Indigo]
         case .skin, .skinSound, .about:
             [R.Color.Pink]
         case .airPlay, .qq, .telegram, .shareApp, .coverScraping:
@@ -209,6 +215,8 @@ struct SettingItem {
             ASIcon.symbolImage(R.image.rumble_iconSymbols(), colors: iconColors)
         case .forcePhoneRumble:
             ASIcon.symbolImage(R.image.rumble_iconSymbols(), colors: iconColors)
+        case .downloadWorkers:
+            ASIcon.symbol(.arrowDownCircle, colors: iconColors)
         case .appearance:
             ASIcon.symbolImage(R.image.appearance_iconSymbols(), colors: iconColors)
         case .triggerPro:
@@ -286,6 +294,8 @@ struct SettingItem {
             "Rumble"
         case .forcePhoneRumble:
             "Force iPhone rumble"
+        case .downloadWorkers:
+            "Download workers"
         case .appearance:
             R.string.localizable.appearance()
         case .triggerPro:
@@ -332,6 +342,8 @@ struct SettingItem {
             return R.string.localizable.rumbleDetail()
         } else if type == .forcePhoneRumble {
             return "Game rumble plays on the iPhone's Taptic Engine instead of the controller. Use it when a controller reports haptics but has no vibration motors (e.g. GameSir X5 Lite). Takes effect the next time a game starts."
+        } else if type == .downloadWorkers {
+            return "Number of parallel connections used for Archive.org and direct-link downloads. Default is 8 (allowed range 1–32). Takes effect on the next download."
         } else if type == .appearance {
             return Settings.appearance.desc
         } else if type == .triggerPro {

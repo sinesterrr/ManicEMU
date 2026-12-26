@@ -34,6 +34,13 @@ class ImportServiceListView: BaseView {
                 // More: URL games and fetching from other emulators are iOS only.
 #if !os(tvOS)
                 ChevronSheetView.show(sections: [
+                    (header: "Archive.org",
+                     cells: [
+                        .iconTitleChevronCell(icon: .symbolImage(R.image.link_iconSymbols()),
+                                              title: "Archive.org Links"),
+                        .iconTitleChevronCell(icon: .symbolImage(R.image.cloudDownload_iconSymbols()),
+                                              title: "Download from Direct Link")
+                     ]),
                     (header: R.string.localizable.addGameLink(),
                      cells: [.iconTitleChevronCell(icon: .symbolImage(R.image.link_iconSymbols()),
                                                    title: R.string.localizable.addGameLink())]),
@@ -47,13 +54,22 @@ class ImportServiceListView: BaseView {
                      ])
                 ], completion: { indexPath in
                     guard let indexPath else { return }
-                    if indexPath.section == 0 {
+                    switch indexPath.section {
+                    case 0:
+                        if indexPath.row == 0 {
+                            ArchiveSourcesView.show()
+                        } else {
+                            ArchiveDirectLinkView.show()
+                        }
+                    case 1:
                         AddUrlGameView.show()
-                        return
-                    }
-                    let types: [EmulatorInteractionKit.EmulatorType] = [.meloNX, .xeniOS, .dukeX, .armsx2, .melocafe]
-                    if types.indices.contains(indexPath.row) {
-                        EmulatorInteractionKit.fetchGames(type: types[indexPath.row])
+                    case 2:
+                        let types: [EmulatorInteractionKit.EmulatorType] = [.meloNX, .xeniOS, .dukeX, .armsx2, .melocafe]
+                        if types.indices.contains(indexPath.row) {
+                            EmulatorInteractionKit.fetchGames(type: types[indexPath.row])
+                        }
+                    default:
+                        break
                     }
                 })
 #endif

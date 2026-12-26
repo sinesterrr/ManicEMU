@@ -14,7 +14,7 @@ class DownloadManager {
     static let shared = DownloadManager()
     
     var hasDownloadTask: Bool {
-        sessionManager.tasks.filter({ $0.status == .running }).count > 0
+        sessionManager.tasks.filter({ $0.status == .running }).count > 0 || ArchiveDownloadCenter.shared.hasActiveDownload
     }
     
     var didProgress: ((DownloadTask)->Void)? = nil

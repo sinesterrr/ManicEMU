@@ -82,6 +82,35 @@ enum DiscoverPlatformResolver {
         return type.rawValue != GameType.notSupport.rawValue && type.rawValue != GameType.unknown.rawValue
     }
 
+    private static let inferredAliases: [(String, GameType)] = [
+        ("nintendo entertainment system", .nes), ("super nintendo", .snes), ("super famicom", .snes),
+        ("playstation portable", .psp), ("playstation 2", .ps2), ("playstation", .ps1),
+        ("game boy advance", .gba), ("gameboy advance", .gba), ("game boy color", .gbc), ("game boy", .gb),
+        ("nintendo ds", .ds), ("nintendo 3ds", ._3ds), ("nintendo 64", .n64),
+        ("sega genesis", .md), ("mega drive", .md), ("megadrive", .md), ("game gear", .gg),
+        ("gamecube", .ngc), ("dreamcast", .dc), ("saturn", .ss), ("famicom", .nes),
+        ("gba", .gba), ("gbc", .gbc), ("nds", .ds), ("3ds", ._3ds), ("snes", .snes), ("sfc", .snes),
+        ("nes", .nes), ("ps2", .ps2), ("psp", .psp), ("ps1", .ps1), ("psx", .ps1),
+        ("n64", .n64), ("ngc", .ngc), ("dc", .dc), ("ss", .ss), ("genesis", .md)
+    ]
+
+    /// Infer a console from an item title/identifier such as `ef_gba_no-intro_2024-02-21`.
+    static func inferGameType(from text: String) -> GameType? {
+        let normalized = text.lowercased()
+            .replacingOccurrences(of: #"[^a-z0-9]+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalized.isEmpty else { return nil }
+        let tokens = Set(normalized.split(separator: " ").map { String($0) })
+        for (alias, type) in inferredAliases {
+            if alias.contains(" ") {
+                if normalized.contains(alias) { return type }
+            } else if tokens.contains(alias) {
+                return type
+            }
+        }
+        return nil
+    }
+
     static func resolve(fileName: String, remotePath: String) -> (gameType: GameType, platformName: String)? {
         let ext = (fileName as NSString).pathExtension.lowercased()
         guard isGameExtension(ext) else { return nil }

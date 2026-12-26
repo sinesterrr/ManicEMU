@@ -22,6 +22,7 @@ final class DiscoverDetailViewController: BaseViewController {
     private let contentStack = UIStackView()
     private let coverView = UIImageView()
     private let closeButton = UIButton(type: .system)
+    private let directLinkButton = UIButton(type: .system)
     private let downloadButton = UIButton(type: .system)
     private let screenshotsSection = UIStackView()
     private let screenshotsScrollView = UIScrollView()
@@ -296,6 +297,22 @@ final class DiscoverDetailViewController: BaseViewController {
             }
         }
 
+        directLinkButton.setTitle("Copy Direct Link", for: .normal)
+        directLinkButton.setTitleColor(R.Color.LabelPrimary, for: .normal)
+        directLinkButton.titleLabel?.font = .systemFont(ofSize: sizeScaled(13), weight: .semibold)
+        directLinkButton.backgroundColor = R.Color.BackgroundSecondary
+        directLinkButton.layer.cornerRadius = R.Size.CornerRadiusSmall
+        directLinkButton.layer.borderWidth = 1
+        directLinkButton.layer.borderColor = R.Color.Border.cgColor
+        directLinkButton.snp.makeConstraints { make in
+            make.height.equalTo(38)
+        }
+        directLinkButton.addAction(UIAction { [weak self] _ in
+            self?.copyDirectLink()
+        }, for: .touchUpInside)
+        directLinkButton.isHidden = group.versions.allSatisfy { $0.directDownloadURL == nil }
+        contentStack.addArrangedSubview(directLinkButton)
+
         downloadButton.setTitleColor(.white, for: .normal)
         downloadButton.titleLabel?.font = .systemFont(ofSize: sizeScaled(15), weight: .bold)
         downloadButton.titleLabel?.lineBreakMode = .byTruncatingTail
@@ -307,13 +324,22 @@ final class DiscoverDetailViewController: BaseViewController {
         downloadButton.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             guard let server = self.serversByID[self.selectedVersion.serverID] else {
-                UIView.makeToast(message: "WebDAV server is no longer configured.")
+                UIView.makeToast(message: "Source is no longer configured.")
                 return
             }
             self.onDownload?(self.selectedVersion, server, self)
         }, for: .touchUpInside)
         updateDownloadButtonTitle()
         contentStack.addArrangedSubview(downloadButton)
+    }
+
+    private func copyDirectLink() {
+        guard let url = selectedVersion.directDownloadURL else {
+            UIView.makeToast(message: "No direct link is available for this version.")
+            return
+        }
+        UIPasteboard.general.string = url.absoluteString
+        UIView.makeToast(message: "Direct link copied.")
     }
 
     private func selectVersion(_ version: DiscoverRemoteGame) {
@@ -325,6 +351,13 @@ final class DiscoverDetailViewController: BaseViewController {
     }
 
     private func updateDownloadButtonTitle() {
+        if let link = selectedVersion.directDownloadURL {
+            directLinkButton.isHidden = false
+            let title = (link.host?.lowercased().contains("archive.org") == true) ? "Copy Archive.org Direct Link" : "Copy Direct Link"
+            directLinkButton.setTitle(title, for: .normal)
+        } else {
+            directLinkButton.isHidden = true
+        }
         if isInLibrary {
             downloadButton.isEnabled = false
             downloadButton.setTitle("✓ In Library", for: .normal)

@@ -18,6 +18,19 @@ struct DiscoverServer: Identifiable, Hashable {
     let user: String?
     let password: String?
 
+    var isArchiveSource: Bool { scheme == "archive" }
+
+    init(archiveSourceID: Int, name: String) {
+        self.id = -max(1, abs(archiveSourceID))
+        self.name = name
+        self.scheme = "archive"
+        self.host = "archive.org"
+        self.port = nil
+        self.path = nil
+        self.user = nil
+        self.password = nil
+    }
+
     init?(service: ImportService) {
         guard service.type == .webdav,
               let scheme = service.scheme, !scheme.isEmpty,
@@ -45,6 +58,26 @@ struct DiscoverSourceFile: Hashable {
     let name: String
     let remotePath: String
     let fileSize: Int64
+    let downloadURL: URL?
+    let alternateURLs: [URL]
+    let archiveItem: String?
+    let archivePath: String?
+
+    init(name: String,
+         remotePath: String,
+         fileSize: Int64,
+         downloadURL: URL? = nil,
+         alternateURLs: [URL] = [],
+         archiveItem: String? = nil,
+         archivePath: String? = nil) {
+        self.name = name
+        self.remotePath = remotePath
+        self.fileSize = fileSize
+        self.downloadURL = downloadURL
+        self.alternateURLs = alternateURLs
+        self.archiveItem = archiveItem
+        self.archivePath = archivePath
+    }
 }
 
 /// One downloadable file set: a single ROM or a .cue plus its track companions.
@@ -61,6 +94,12 @@ struct DiscoverRemoteGame: Identifiable, Hashable {
 
     var fileName: String { sourceFiles.first?.name ?? (relativePath as NSString).lastPathComponent }
     var fileExtension: String { (fileName as NSString).pathExtension.lowercased() }
+    var hasDirectDownloads: Bool {
+        !sourceFiles.isEmpty && sourceFiles.allSatisfy { $0.downloadURL != nil }
+    }
+    var directDownloadURL: URL? {
+        sourceFiles.compactMap { $0.downloadURL }.first
+    }
     var versionTitle: String { (fileName as NSString).deletingPathExtension }
     var versionTags: [String] { DiscoverPlatformResolver.versionTags(from: fileName) }
     var versionShortLabel: String {

@@ -14,7 +14,7 @@ import ZIPFoundation
 struct Database {
     /// Independent of marketing version. Bump only when Realm object schema changes; never decrease.
     /// Existing 2.0.0 databases already store this as 200 (`"2.0.0"` with dots stripped).
-    static let schemaVersion: UInt64 = 201
+    static let schemaVersion: UInt64 = 202
     
     static func setup(completion: (()->Void)? = nil) {
         do {
@@ -458,6 +458,9 @@ struct Database {
         config.migrationBlock = { _, oldSchemaVersion in
             if oldSchemaVersion < 201 {
                 // FilesSyncRecord is a new type; Realm creates its table automatically.
+            }
+            if oldSchemaVersion < 202 {
+                // ArchiveSourceRecord is a new type; Realm creates its table automatically.
             }
         }
         return config
