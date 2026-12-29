@@ -16,6 +16,50 @@ class DownloadManager {
     var hasDownloadTask: Bool {
         sessionManager.tasks.filter({ $0.status == .running }).count > 0 || ArchiveDownloadCenter.shared.hasActiveDownload
     }
+
+    /// Active download used by DownloadBackground for the iOS 26 notch/Dynamic
+    /// Island progress UI. Includes waiting tasks so a queued Tiercel download
+    /// immediately gets a continued-processing task.
+    var currentBackgroundDownload: (name: String, completed: Int64, total: Int64)? {
+        let tiercel = sessionManager.tasks.filter { $0.status == .running || $0.status == .waiting }
+        if let task = tiercel.first(where: { $0.status == .running }) ?? tiercel.first {
+            return (task.fileName, task.progress.completedUnitCount, task.progress.totalUnitCount)
+        }
+        let archiveJobs = ArchiveDownloadCenter.shared.jobs.filter { $0.state == .running || $0.state == .waiting }
+        if let job = archiveJobs.first(where: { $0.state == .running }) ?? archiveJobs.first {
+            return (job.fileName, job.completedBytes, job.totalBytes)
+        }
+        return nil
+    }
+
+    private var backgroundPausedTaskURLs: [URL] = []
+
+    /// Pause only tasks that were active when the app left the foreground.
+    @discardableResult
+    func pauseForBackground() -> Bool {
+        var urls: [URL] = []
+        for task in sessionManager.tasks where task.status == .running || task.status == .waiting {
+            urls.append(task.url)
+            sessionManager.suspend(task)
+        }
+        backgroundPausedTaskURLs = urls
+        let archivePaused = ArchiveDownloadCenter.shared.pauseForBackground()
+        return !urls.isEmpty || archivePaused
+    }
+
+    /// Resume only the tasks that DownloadBackground paused; manual pauses stay paused.
+    @discardableResult
+    func resumeAfterBackground() -> Bool {
+        let urls = backgroundPausedTaskURLs
+        backgroundPausedTaskURLs = []
+        for url in urls {
+            if let task = sessionManager.tasks.first(where: { $0.url == url }), task.status == .suspended {
+                sessionManager.start(task)
+            }
+        }
+        let archiveResumed = ArchiveDownloadCenter.shared.resumeAfterBackground()
+        return !urls.isEmpty || archiveResumed
+    }
     
     var didProgress: ((DownloadTask)->Void)? = nil
     var didSuccess: ((DownloadTask)->Void)? = nil
@@ -44,6 +88,7 @@ class DownloadManager {
             let per = String(format: "%.2f", manager.progress.fractionCompleted)
             text += "总进度： \(per)\n"
             Log.debug("\(text)")
+            DownloadBackground.shared.requestSync()
         }.failure { manager in
             let tasks = manager.tasks.filter { $0.status == .canceled || $0.status == .failed || $0.status == .removed }
             if tasks.count > 0 {
@@ -58,6 +103,7 @@ class DownloadManager {
             if manager.tasks.filter({ $0.status == .running }).count == 0 {
                 NotificationCenter.default.post(name: R.NotificationName.StopDownload, object: nil)
             }
+            DownloadBackground.shared.requestSync()
         }.success { manager in
             Log.debug("下载完成")
             //全部下载完才统一导入
@@ -97,6 +143,7 @@ class DownloadManager {
             }
             
             NotificationCenter.default.post(name: R.NotificationName.StopDownload, object: nil)
+            DownloadBackground.shared.requestSync()
         }
         return manager
     }()
@@ -105,6 +152,7 @@ class DownloadManager {
         NotificationCenter.default.post(name: R.NotificationName.BeginDownload, object: nil)
         DispatchQueue.global().async {
             self.sessionManager.multiDownload(urls, headersArray: headers == nil ? nil : urls.map({ _ in headers! }), fileNames: fileNames)
+            DownloadBackground.shared.requestSync()
 //            for task in tasks {
 //                task.progress { task in
 //                    self.didProgress?(task)

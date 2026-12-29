@@ -159,6 +159,33 @@ width-aware for four bars and RTL order maps Games↔Settings, Discover↔Import
   directly; duplicate grouping currently expects parenthesised region/rev tags and
   groups by title + console (same title on different consoles stays separate).
 
+## Background downloads (iOS notch / Dynamic Island)
+
+- `ManicEmu/ManicEmu/Sources/Tools/Others/DownloadBackground.swift` is compiled into
+  all 7 app targets that compile `DownloadManager.swift`; its iOS implementation is
+  inside `#if os(iOS)` and tvOS gets a no-op shim.
+- `Info.plist` declares `BGTaskSchedulerPermittedIdentifiers` =
+  `$(PRODUCT_BUNDLE_IDENTIFIER).download.*`, and `UIBackgroundModes` includes
+  `audio` for the fallback.
+- On iOS 26+, `DownloadBackground` registers and submits a
+  `BGContinuedProcessingTask` (identifier suffix `queue`, title `Downloading <file>`,
+  subtitle `Manic EMU download`) when `DownloadManager.currentBackgroundDownload`
+  reports an active Tiercel or Archive.org download. Progress bytes drive the
+  system notch/Dynamic Island progress UI and expiration handler.
+- When continued processing is unavailable/expired, a silent `AVAudioPlayer`
+  (generated 8 kHz mono WAV) plus a `UIApplication.beginBackgroundTask` token keeps
+  the queue running for up to 60 minutes, then pauses it and posts a local
+  notification. The audio session uses `.playback` + `.mixWithOthers`; it stops when
+  the app becomes active.
+- Pausing for background only suspends/stops tasks that were active
+  (`DownloadManager.pauseForBackground()` and
+  `ArchiveDownloadCenter.pauseForBackground()`); returning active resumes only those
+  tasks (`resumeAfterBackground()`); manual pauses stay paused.
+- Wiring: `AppDelegate.didFinishLaunching` calls `DownloadBackground.shared.start()`;
+  `DownloadManager` progress/success/failure/downloads and
+  `ArchiveDownloadCenter` progress/pause/resume notify `requestSync()`;
+  `DownloadManageView` calls it after manual actions.
+
 ## Fork CI, releases and SideStore
 
 - `fork-vX.Y.Z` release tags (never `v*`, to avoid upstream tag semantics).  The fork

@@ -161,6 +161,7 @@ class DownloadManageView: BaseView {
                 })
             }
         }
+        DownloadBackground.shared.requestSync()
     }
 
     private func getCell(task: DownloadTask) -> ASListPage.Cell {

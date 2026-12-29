@@ -28,6 +28,13 @@
 		D15C0B000000000000000054 /* ArchiveModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000006 /* ArchiveModels.swift */; };
 		D15C0B000000000000000055 /* ArchiveDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000007 /* ArchiveDownloader.swift */; };
 		D15C0B000000000000000056 /* ArchiveViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000008 /* ArchiveViews.swift */; };
+		D15C0F000000000000000001 /* DownloadBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0E000000000000000001 /* DownloadBackground.swift */; };
+		D15C0F000000000000000002 /* DownloadBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0E000000000000000001 /* DownloadBackground.swift */; };
+		D15C0F000000000000000003 /* DownloadBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0E000000000000000001 /* DownloadBackground.swift */; };
+		D15C0F000000000000000004 /* DownloadBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0E000000000000000001 /* DownloadBackground.swift */; };
+		D15C0F000000000000000005 /* DownloadBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0E000000000000000001 /* DownloadBackground.swift */; };
+		D15C0F000000000000000006 /* DownloadBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0E000000000000000001 /* DownloadBackground.swift */; };
+		D15C0F000000000000000007 /* DownloadBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0E000000000000000001 /* DownloadBackground.swift */; };
 		D15C0B000000000000000001 /* DiscoverModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000001 /* DiscoverModels.swift */; };
 		D15C0B000000000000000002 /* DiscoverService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000002 /* DiscoverService.swift */; };
 		D15C0B000000000000000003 /* DiscoverGameCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15C0A000000000000000003 /* DiscoverGameCell.swift */; };
@@ -9582,6 +9589,7 @@
 		57F6327B2D6EA8BD007270E8 /* DropGlowEffectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DropGlowEffectView.swift; sourceTree = "<group>"; };
 		57F632842D6EB47F007270E8 /* UIScreenExtensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIScreenExtensions.swift; sourceTree = "<group>"; };
 		57F6328A2D6EB837007270E8 /* DownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadManager.swift; sourceTree = "<group>"; };
+		D15C0E000000000000000001 /* DownloadBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadBackground.swift; sourceTree = "<group>"; };
 		57F632AA2D6FEBE7007270E8 /* SMBServiceProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SMBServiceProvider.swift; sourceTree = "<group>"; };
 		57F632AC2D6FEC25007270E8 /* WebDavServiceProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebDavServiceProvider.swift; sourceTree = "<group>"; };
 		57F632FD2D71822A007270E8 /* SettingsListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsListView.swift; sourceTree = "<group>"; };
@@ -16593,6 +16601,7 @@
 				570622EB2D7BD2F6004F09E7 /* ShaderManager.swift */,
 				5726FED72D71B63A00041AD5 /* CacheManager.swift */,
 				57F6328A2D6EB837007270E8 /* DownloadManager.swift */,
+				D15C0E000000000000000001 /* DownloadBackground.swift */,
 				57CCB3CC2D6774F50036476B /* Database.swift */,
 				57CCB3492D65B3D60036476B /* ImageFetcher.swift */,
 				5770061A2D4089DD00762E8F /* CloudDriveConnetor.swift */,
@@ -17830,6 +17839,7 @@
 				00000000000051A100000080 /* FileType.swift in Sources */,
 				00000000000051A100000081 /* UIImageViewExtensions.swift in Sources */,
 				00000000000051A100000082 /* DownloadManager.swift in Sources */,
+				D15C0F000000000000000001 /* DownloadBackground.swift in Sources */,
 				00000000000051A100000083 /* CGSizeExtenstions.swift in Sources */,
 				00000000000051A100000084 /* GameInfoNavigationView.swift in Sources */,
 				00000000000051A100000085 /* DC.swift in Sources */,
@@ -18304,6 +18314,7 @@
 				579093EC303C7D9100A53656 /* FileType.swift in Sources */,
 				579093ED303C7D9100A53656 /* UIImageViewExtensions.swift in Sources */,
 				579093EE303C7D9100A53656 /* DownloadManager.swift in Sources */,
+				D15C0F000000000000000002 /* DownloadBackground.swift in Sources */,
 				579093EF303C7D9100A53656 /* CGSizeExtenstions.swift in Sources */,
 				579093F0303C7D9100A53656 /* GameInfoNavigationView.swift in Sources */,
 				579093F1303C7D9100A53656 /* DC.swift in Sources */,
@@ -18771,6 +18782,7 @@
 				F58E265F476379756FA62365 /* FileType.swift in Sources */,
 				1586DEE2F5BEB4EA5F87C251 /* UIImageViewExtensions.swift in Sources */,
 				5B294CB06DDA3D9ACF5A3248 /* DownloadManager.swift in Sources */,
+				D15C0F000000000000000003 /* DownloadBackground.swift in Sources */,
 				DDA1350A71C2C1BC7197939C /* CGSizeExtenstions.swift in Sources */,
 				8FE7294F6E9CF68BE254627A /* GameInfoNavigationView.swift in Sources */,
 				AA020FEE8A394CEDE3F6F88E /* DC.swift in Sources */,
@@ -19248,6 +19260,7 @@
 				57CDCDD32FD5CBD3005BA4C8 /* FileType.swift in Sources */,
 				57CDCDD42FD5CBD3005BA4C8 /* UIImageViewExtensions.swift in Sources */,
 				57CDCDD52FD5CBD3005BA4C8 /* DownloadManager.swift in Sources */,
+				D15C0F000000000000000004 /* DownloadBackground.swift in Sources */,
 				57CDCDD62FD5CBD3005BA4C8 /* CGSizeExtenstions.swift in Sources */,
 				57F1D42D2FF381FB00FC5B2A /* GameInfoNavigationView.swift in Sources */,
 				57CDCDD72FD5CBD3005BA4C8 /* DC.swift in Sources */,
@@ -19744,6 +19757,7 @@
 				577005582D3CC30A00762E8F /* FileType.swift in Sources */,
 				575A39D02DCD2B3E00B28FC2 /* UIImageViewExtensions.swift in Sources */,
 				57F6328B2D6EB84A007270E8 /* DownloadManager.swift in Sources */,
+				D15C0F000000000000000005 /* DownloadBackground.swift in Sources */,
 				57DF849C2D630E5800AA0AAB /* CGSizeExtenstions.swift in Sources */,
 				57F1D42C2FF381FB00FC5B2A /* GameInfoNavigationView.swift in Sources */,
 				5771C28B2E6986C00062EDE0 /* DC.swift in Sources */,
@@ -20233,6 +20247,7 @@
 				E569109430C2FD5100B58659 /* FileType.swift in Sources */,
 				E569109530C2FD5100B58659 /* UIImageViewExtensions.swift in Sources */,
 				E569109630C2FD5100B58659 /* DownloadManager.swift in Sources */,
+				D15C0F000000000000000006 /* DownloadBackground.swift in Sources */,
 				E569109730C2FD5100B58659 /* CGSizeExtenstions.swift in Sources */,
 				E569109830C2FD5100B58659 /* GameInfoNavigationView.swift in Sources */,
 				E569109930C2FD5100B58659 /* DC.swift in Sources */,
@@ -20702,6 +20717,7 @@
 				E5BDFDBD30C14304001D9A50 /* FileType.swift in Sources */,
 				E5BDFDBE30C14304001D9A50 /* UIImageViewExtensions.swift in Sources */,
 				E5BDFDBF30C14304001D9A50 /* DownloadManager.swift in Sources */,
+				D15C0F000000000000000007 /* DownloadBackground.swift in Sources */,
 				E5BDFDC030C14304001D9A50 /* CGSizeExtenstions.swift in Sources */,
 				E5BDFDC130C14304001D9A50 /* GameInfoNavigationView.swift in Sources */,
 				E5BDFDC230C14304001D9A50 /* DC.swift in Sources */,

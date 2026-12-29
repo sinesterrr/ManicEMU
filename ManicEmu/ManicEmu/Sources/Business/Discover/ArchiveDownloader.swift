@@ -77,6 +77,7 @@ final class ArchiveDownloadCenter {
     }
 
     private var lastChangePost: TimeInterval = 0
+    private var backgroundPausedJobIDs: [String] = []
 
     private init() {}
 
@@ -134,6 +135,7 @@ final class ArchiveDownloadCenter {
             default:
                 break
             }
+            DownloadBackground.shared.requestSync()
         }
     }
 
@@ -146,6 +148,7 @@ final class ArchiveDownloadCenter {
             job.task = nil
             self.postChange(force: true)
             self.pump()
+            DownloadBackground.shared.requestSync()
         }
     }
 
@@ -157,6 +160,53 @@ final class ArchiveDownloadCenter {
             self.postChange(force: true)
             self.pump()
         }
+    }
+
+    /// Pause every running/waiting Archive job atomically (used when background
+    /// execution ends) so a waiting job does not start while we suspend.
+    @discardableResult
+    func pauseForBackground() -> Bool {
+        runOnMainSync {
+            var ids: [String] = []
+            for job in self.jobs where job.state == .running || job.state == .waiting {
+                ids.append(job.id)
+                job.state = .paused
+                job.task?.cancel()
+                job.task = nil
+            }
+            self.backgroundPausedJobIDs = ids
+            if !ids.isEmpty {
+                self.postChange(force: true)
+                self.updateDownloadActivity()
+            }
+            return !ids.isEmpty
+        }
+    }
+
+    @discardableResult
+    func resumeAfterBackground() -> Bool {
+        runOnMainSync {
+            let ids = self.backgroundPausedJobIDs
+            self.backgroundPausedJobIDs = []
+            guard !ids.isEmpty else { return false }
+            for id in ids {
+                guard let job = self.jobs.first(where: { $0.id == id }), job.state == .paused else { continue }
+                job.state = .waiting
+                job.errorMessage = nil
+                job.completedBytes = 0
+                job.task = nil
+            }
+            self.postChange(force: true)
+            self.pump()
+            return true
+        }
+    }
+
+    private func runOnMainSync<T>(_ block: @escaping () -> T) -> T {
+        if Thread.isMainThread {
+            return block()
+        }
+        return DispatchQueue.main.sync(execute: block)
     }
 
     private func runOnMain(_ block: @escaping () -> Void) {
@@ -214,6 +264,7 @@ final class ArchiveDownloadCenter {
         job.completedBytes = completed
         if total > 0 { job.totalBytes = total }
         postChange()
+        DownloadBackground.shared.requestSync()
     }
 
     private func downloadSucceeded(jobID: String, localURL: URL) {

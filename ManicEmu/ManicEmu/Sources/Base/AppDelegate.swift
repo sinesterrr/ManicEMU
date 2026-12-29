@@ -89,6 +89,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         OnlineCoverManager.installCoverProxy()
         // Logging
         LogSetup()
+
+        // Background download continued-processing task (notch/Dynamic Island progress)
+        DownloadBackground.shared.start()
         
         // Disable the iOS 26 scroll edge effect
         UIScrollView.disableEdgeEffect()
