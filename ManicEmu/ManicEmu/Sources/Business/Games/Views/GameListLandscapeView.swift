@@ -250,7 +250,9 @@ class GameListLandscapeView: BaseView {
         guard isCarouselEnabled else { return nil }
         let index = carouselLayout.currentPage
         guard index >= 0, index < displayGames.count else { return nil }
-        return displayGames[index]
+        // A library switch can invalidate the old selection before the theme refresh.
+        let game = displayGames[index]
+        return game.isInvalidated ? nil : game
     }
     
     private var lastLayoutSize: CGSize = .zero
@@ -542,16 +544,14 @@ class GameListLandscapeView: BaseView {
             case .title:
                 return sortOrder == .ascending ? game1.name < game2.name : game1.name > game2.name
             case .latestPlayed:
-                let time1 = (game1.latestPlayDate ?? Date(timeIntervalSince1970: 0)).timeIntervalSinceNow
-                let time2 = (game2.latestPlayDate ?? Date(timeIntervalSince1970: 0)).timeIntervalSinceNow
+                let time1 = game1.latestPlayDate ?? .distantPast
+                let time2 = game2.latestPlayDate ?? .distantPast
                 if time1 == time2 {
                     return sortOrder == .ascending ? game1.name < game2.name : game1.name > game2.name
                 }
                 return sortOrder == .ascending ? time1 < time2 : time1 > time2
             case .addTime:
-                return sortOrder == .ascending ?
-                game1.importDate.timeIntervalSinceNow > game2.importDate.timeIntervalSinceNow :
-                game1.importDate.timeIntervalSinceNow < game2.importDate.timeIntervalSinceNow
+                return sortOrder == .ascending ? game1.importDate < game2.importDate : game1.importDate > game2.importDate
             case .playTime:
                 if game1.totalPlayDuration == game2.totalPlayDuration {
                     return sortOrder == .ascending ? game1.name < game2.name : game1.name > game2.name
@@ -607,6 +607,7 @@ class GameListLandscapeView: BaseView {
     }
     
     private func reloadAll(keepFocus: Bool) {
+        guard !games.isInvalidated else { return }
         let focusId = keepFocus && isCarouselEnabled ? focusedGame?.id : nil
         rebuildDatas()
         applyContentMode()
@@ -729,6 +730,14 @@ class GameListLandscapeView: BaseView {
         }
     }
     
+    func restoreManufacturer(_ manufacturer: Manufacturer?) {
+        guard manufacturer != selectedManufacturer else { return }
+        selectedManufacturer = manufacturer
+        selectedGameType = nil
+        updateFilterButton()
+        reloadAll(keepFocus: false)
+    }
+
     private func updateFilterButton() {
         if let selectedGameType {
             filterButton.setGameType(selectedGameType)
@@ -1835,6 +1844,20 @@ extension GameListLandscapeView: UICollectionViewDataSource {
 
 //MARK: - UICollectionViewDelegate
 extension GameListLandscapeView: UICollectionViewDelegate {
+    func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        guard isCarouselCollectionView(collectionView),
+              let card = cell as? TransformableView,
+              collectionView.bounds.width > 0 else { return }
+
+        // Paging layout can calculate attributes before the new cell is available.
+        // A reused cover must not keep its previous page's transform or stacking order.
+        let offset = (collectionView.contentOffset.x + collectionView.contentInset.left) / collectionView.bounds.width
+        let progress = CGFloat(indexPath.item) - offset
+        cell.contentView.layoutIfNeeded()
+        card.transform(progress: progress)
+        cell.layer.zPosition = CGFloat(card.zPosition(progress: progress))
+    }
+
     func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
         if isListCollectionView(collectionView) {
             if let game = listGame(at: indexPath) {
@@ -1942,3 +1965,23 @@ extension GameListLandscapeView: UIGestureRecognizerDelegate {
         return false
     }
 }
+
+#if MANIC_DEBUG_BRIDGE && (!SIDE_LOAD || MANIC_CHECKLIST) && !targetEnvironment(simulator)
+extension GameListLandscapeView {
+    func debugSearch(_ text: String) {
+        startSearch(text: text)
+    }
+
+    func debugGame(_ collection: UICollectionView, at path: IndexPath) -> Game? {
+        if collection === listView { return listGame(at: path) }
+        guard collection === carouselView, displayGames.indices.contains(path.item) else { return nil }
+        return displayGames[path.item]
+    }
+
+    func debugLongPress(_ collection: UICollectionView, at path: IndexPath) -> Bool {
+        guard let game = debugGame(collection, at: path), !game.isInvalidated else { return false }
+        showListGameEditSheet(game: game)
+        return true
+    }
+}
+#endif

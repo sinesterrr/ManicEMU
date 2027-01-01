@@ -658,6 +658,7 @@ class ThreeDSEmulatorBridge : EmulatorBridgeBase {
     }
     
     override func stop() {
+        pendingSave = nil
 #if !SIMULATOR && !os(tvOS)
         citraCore.stop()
 #endif
@@ -701,23 +702,54 @@ class ThreeDSEmulatorBridge : EmulatorBridgeBase {
 #endif
     }
     
-    func addSaveState(fileUrl: URL, slot: UInt32) {
+    func loadState(from fileURL: URL, slot: UInt32) -> Bool {
 #if !SIMULATOR && !os(tvOS)
-        if let path = citraCore.saveStatePathForRunningGame(slot: slot) {
-            try? FileManager.safeCopyItem(at: fileUrl, to: URL(fileURLWithPath: path), shouldReplace: true)
+        guard let path = citraCore.saveStatePathForRunningGame(slot: slot) else { return false }
+        do {
+            try FileManager.safeCopyItem(at: fileURL, to: URL(fileURLWithPath: path), shouldReplace: true)
+            return loadState(slot)
+        } catch {
+            return false
         }
-#endif
-    }
-    
-    func saveState() -> (isSuccess: Bool, path: String) {
-#if !SIMULATOR && !os(tvOS)
-        let state = citraCore.saveState()
-        return (state.isSuccess, state.path)
 #else
-        return (false, "")
+        return false
 #endif
     }
-    
+
+    private var pendingSave: UUID?
+
+    // Citra acknowledges the request before serializing and compressing the state.
+    func saveState(completion: @escaping (String?) -> Void) {
+#if !SIMULATOR && !os(tvOS)
+        guard pendingSave == nil else { return completion(nil) }
+        let requested = Date()
+        let state = citraCore.saveState()
+        guard state.isSuccess, !state.path.isEmpty else { return completion(nil) }
+        let request = UUID()
+        pendingSave = request
+        func waitForFile(_ attempts: Int, previousSize: Int) {
+            guard self.pendingSave == request else { return }
+            let url = URL(fileURLWithPath: state.path)
+            let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+            let size = values?.fileSize ?? 0
+            if size > 256, size == previousSize, let modified = values?.contentModificationDate, modified >= requested {
+                self.pendingSave = nil
+                completion(state.path)
+            } else if attempts > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                    waitForFile(attempts - 1, previousSize: size)
+                }
+            } else {
+                self.pendingSave = nil
+                completion(nil)
+            }
+        }
+        waitForFile(60, previousSize: 0)
+#else
+        completion(nil)
+#endif
+    }
+
     @discardableResult func loadState(_ slot: UInt32? = nil) -> Bool {
 #if !SIMULATOR && !os(tvOS)
         if let slot {
@@ -923,7 +955,7 @@ class ThreeDSEmulatorBridge : EmulatorBridgeBase {
             "ManicEMU.layoutOption" : 0,
             "ManicEMU.customLayout" : true,
             "ManicEMU.spirvShaderGeneration" : true,
-            "ManicEMU.useAsyncShaderCompilation" : false,
+            "ManicEMU.useAsyncShaderCompilation" : true,
             "ManicEMU.useAsyncPresentation" : true,
             "ManicEMU.useHardwareShaders" : true,
             "ManicEMU.useDiskShaderCache" : true,
@@ -959,7 +991,7 @@ class ThreeDSEmulatorBridge : EmulatorBridgeBase {
             "ManicEMU.customTopLeft" : 0,
             "ManicEMU.customTopTop" : 0,
             "ManicEMU.spirvShaderGeneration" : true,
-            "ManicEMU.useAsyncShaderCompilation" : false,
+            "ManicEMU.useAsyncShaderCompilation" : true,
             "ManicEMU.useAsyncPresentation" : true,
             "ManicEMU.useHardwareShaders" : true,
             "ManicEMU.useDiskShaderCache" : true,
@@ -995,7 +1027,7 @@ class ThreeDSEmulatorBridge : EmulatorBridgeBase {
             "ManicEMU.customTopLeft" : 0,
             "ManicEMU.customTopTop" : 0,
             "ManicEMU.spirvShaderGeneration" : true,
-            "ManicEMU.useAsyncShaderCompilation" : false,
+            "ManicEMU.useAsyncShaderCompilation" : true,
             "ManicEMU.useAsyncPresentation" : true,
             "ManicEMU.useHardwareShaders" : true,
             "ManicEMU.useDiskShaderCache" : true,

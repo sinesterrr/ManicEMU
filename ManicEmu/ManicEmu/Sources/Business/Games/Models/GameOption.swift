@@ -63,7 +63,7 @@ enum GameOption: Int, CaseIterable {
          swapScreen,
          resolution,
          consoleHome,
-         amiibo,
+         figures,
          hideControls,
          simBlowing,
          palette,
@@ -100,7 +100,11 @@ enum GameOption: Int, CaseIterable {
          psvMod,
          toggleCompanion,
          psvTrophy,
-         shakeAction
+         shakeAction,
+         vmuManagement,
+         pokewalker,
+         playCoins,
+         psvSimulatePSNSignIn
         
     //When adding a new option, make sure to add it at the end; otherwise, it might affect the existing Prefference configurations
 
@@ -166,6 +170,10 @@ enum GameOption: Int, CaseIterable {
                 .symbolImage(R.image.core_iconSymbols())
         case .changeCategory:
                 .symbolImage(R.image.category_iconSymbols())
+        case .pokewalker, .playCoins:
+                .symbol(.figureWalk)
+        case .vmuManagement:
+                .symbol(.memorychip)
         case .genHomeMenu:
                 .symbolImage(R.image.home_iconSymbols())
         case .copyLink, .editLink:
@@ -252,7 +260,7 @@ enum GameOption: Int, CaseIterable {
                 .symbolImage(R.image.resolution_iconSymbols())
         case .consoleHome:
                 .symbolImage(R.image.home_iconSymbols())
-        case .amiibo:
+        case .figures:
                 .symbolImage(R.image.amiibo_iconSymbols())
         case .hideControls:
                 .symbolImage(R.image.hidecontrols_iconSymbols())
@@ -298,6 +306,8 @@ enum GameOption: Int, CaseIterable {
                 .symbol(.applewatch)
         case .psvEnableRearTouch:
                 .symbol(.handDrawFill)
+        case .psvSimulatePSNSignIn:
+                .symbol(.personCropCircleBadgeCheckmark)
         case .psvUpdate:
                 .symbol(.arrowDownCircle)
         case .psvPatch:
@@ -337,6 +347,12 @@ enum GameOption: Int, CaseIterable {
             R.string.localizable.switchEmulationCore()
         case .changeCategory:
             R.string.localizable.changeCategory()
+        case .pokewalker:
+            "Pokéwalker"
+        case .playCoins:
+            R.string.localizable.playCoins()
+        case .vmuManagement:
+            R.string.localizable.vmuManagement()
         case .genHomeMenu:
             R.string.localizable.generateHomeMenu()
         case .copyLink:
@@ -421,8 +437,8 @@ enum GameOption: Int, CaseIterable {
             R.string.localizable.resolution()
         case .consoleHome:
             R.string.localizable.consoleHomeTitle()
-        case .amiibo:
-            R.string.localizable.amiiboTitle()
+        case .figures:
+            R.string.localizable.manageFigures()
         case .hideControls:
             R.string.localizable.hideControlsTitle()
         case .simBlowing:
@@ -481,6 +497,8 @@ enum GameOption: Int, CaseIterable {
             R.string.localizable.playOnWatch()
         case .psvEnableRearTouch:
             R.string.localizable.psvEnableRearTouch()
+        case .psvSimulatePSNSignIn:
+            R.string.localizable.psvSimulatePSNSignIn()
         case .psvUpdate:
             R.string.localizable.psvUpdatePatches()
         case .psvPatch:
@@ -546,12 +564,22 @@ enum GameOption: Int, CaseIterable {
             return R.string.localizable.tvLayoutDetail()
         case .playOnWatch:
             return R.string.localizable.playOnWatchDetail()
+        case .pokewalker:
+            return R.string.localizable.pokewalkerDetail()
+        case .playCoins:
+#if os(iOS) && !targetEnvironment(simulator)
+            return ThreeDSPlayCoins.detail
+#else
+            return nil
+#endif
         case .toggleCompanion:
             return R.string.localizable.toggleCompanionDetail()
         case .language:
             return R.string.localizable.consoleLanguageDesc()
         case .psvEnableRearTouch:
             return R.string.localizable.psvEnableRearTouchDetail()
+        case .psvSimulatePSNSignIn:
+            return R.string.localizable.psvSimulatePSNSignInDetail()
         default:
             return nil
         }
@@ -562,6 +590,9 @@ enum GameOption: Int, CaseIterable {
         .cover,
         .editLink,
         .stateList,
+        .vmuManagement,
+        .pokewalker,
+        .playCoins,
         .importSave,
         .copyLink,
         .retroAchievements,
@@ -576,7 +607,7 @@ enum GameOption: Int, CaseIterable {
         .reload,
         .quit,
         .consoleHome,
-        .amiibo,
+        .figures,
         .simBlowing,
         .shakeAction,
         .swapDisk,
@@ -584,6 +615,7 @@ enum GameOption: Int, CaseIterable {
         .ndsLidToggle,
         .toggleCompanion,
         .psvEnableRearTouch,
+        .psvSimulatePSNSignIn,
         .psvUpdate,
         .psvPatch,
         .psvMod,
@@ -609,6 +641,9 @@ enum GameOption: Int, CaseIterable {
             .platformChange,
             .switchCore,
             .changeCategory,
+            .vmuManagement,
+            .pokewalker,
+            .playCoins,
             .genHomeMenu
         ],
         [
@@ -646,6 +681,7 @@ enum GameOption: Int, CaseIterable {
             .toggleCompanion,
             .skinButtonBinding,
             .psvEnableRearTouch,
+            .psvSimulatePSNSignIn,
             .psvUpdate,
             .psvPatch,
             .psvMod,
@@ -669,7 +705,7 @@ enum GameOption: Int, CaseIterable {
             .dualScreenPosition,
             .resolution,
             .consoleHome,
-            .amiibo,
+            .figures,
             .hideControls,
             .simBlowing,
             .shakeAction,
@@ -969,11 +1005,12 @@ enum GameOption: Int, CaseIterable {
             }
             
         case .swapDisk:
-            if firstGame.gameType == .fds {
+            guard firstGame.gameType != .fds, let info = firstGame.diskInfo,
+                  info.currentDiskIndex >= 0, info.currentDiskIndex < info.diskCount else {
                 return .chevron(nil)
-            } else {
-                return .chevron("\nDisc \(firstGame.diskInfo?.currentDiskIndex ?? 0)")
             }
+            if firstGame.isPS2Playlist { return .chevron("\(info.currentDiskIndex + 1)/\(info.diskCount)") }
+            return .chevron("\nDisc \(info.currentDiskIndex + 1)")
             
         case .airPlayScaling:
             return .chevron(Settings.defalut.airPlayScaling.title)
@@ -1010,14 +1047,22 @@ enum GameOption: Int, CaseIterable {
         case .insertDisc:
             return .chevron(firstGame.diskInfo?.diskLabels.reduce("", { $0 + " " + $1}))
             
+        case .playCoins:
+#if os(iOS) && !targetEnvironment(simulator)
+            return .switch(ThreeDSPlayCoins.enabled ? .on : .off)
+#else
+            return .switch(.off)
+#endif
+
         case .citraAdvanceToggle:
             return .switch(Settings.defalut.threeDSAdvancedSettingMode ? .on : .off)
             
         case .quickLoadState:
-            if let imageData = firstGame.gameSaveStates.last?.stateCover?.storedData() {
+            let state = firstGame.isPCSX2Core ? firstGame.latestSaveState(manualOnly: true) : firstGame.gameSaveStates.last
+            if let imageData = state?.stateCover?.storedData() {
                 return .image(.image(UIImage(data: imageData)))
             } else {
-                return .chevron(firstGame.gameSaveStates.last?.date.dateTimeString(ofStyle: .short))
+                return .chevron(state?.date.dateTimeString(ofStyle: .short))
             }
             
         case .volume:
@@ -1165,6 +1210,9 @@ enum GameOption: Int, CaseIterable {
                 return .chevron(firstGameValue ? R.string.localizable.on() : R.string.localizable.off())
             }
             
+        case .psvSimulatePSNSignIn:
+            return .switch(firstGame.psvSimulatePSNSignIn ? .on : .off)
+
         case .psvEnableRearTouch:
             let extraKey = ExtraKey.psvEnableRearTouch.rawValue
             let firstGameValue = firstGame.getExtraBool(key: extraKey) ?? false
@@ -1186,6 +1234,8 @@ enum GameOption: Int, CaseIterable {
                 .stateList,
                 .importSave,
                 .shareSave,
+                .vmuManagement,
+                .pokewalker,
                 .genHomeMenu,
                 .copyLink,
                 .shareRom,
@@ -1201,7 +1251,7 @@ enum GameOption: Int, CaseIterable {
                 .controllerSetting,
                 .gameOptionSort,
                 .consoleHome,
-                .amiibo,
+                .figures,
                 .simBlowing,
                 .shakeAction,
                 .reload,
@@ -1229,7 +1279,6 @@ enum GameOption: Int, CaseIterable {
                 .quickLoadState,
                 .screenShot,
                 .consoleHome,
-                .amiibo,
                 .simBlowing,
                 .shakeAction,
                 .swapDisk,
@@ -1259,6 +1308,7 @@ enum GameOption: Int, CaseIterable {
                 .delete,
                 .language,
                 .jit,
+                .playCoins,
                 .citraAdvanceToggle,
                 .azaharEmulationAccuracy,
                 .pspJitType,
@@ -1279,6 +1329,7 @@ enum GameOption: Int, CaseIterable {
                 .dolphinCpuCore,
                 .bitbop,
                 .playOnWatch,
+                .psvSimulatePSNSignIn,
                 .psvUpdate,
                 .psvPatch,
                 .psvMod
@@ -1308,7 +1359,7 @@ enum GameOption: Int, CaseIterable {
         .haptic, .airplay, .airPlayScaling, .airPlayLayout, .orientation, .screenShot, .hideControls,
         .jit, .copyLink, .editLink, .skinButtonBinding, .triggerPro,
         .citraAdvanceToggle, .citraMode, .citraShader, .citraRightEyeRender, .bitbop, .gameOptionSort,
-        .manual, .playOnWatch
+        .manual, .playOnWatch, .vmuManagement, .pokewalker, .playCoins
     ]
     
     /// Transfer mode mirrors the iPhone library, so the library itself is edited on the iPhone.
@@ -1327,6 +1378,13 @@ enum GameOption: Int, CaseIterable {
     #endif
     
     private static func allAvailableOptions(game: Game, scene: Scene) -> [Self] {
+        if game.isVMUHome {
+#if os(iOS)
+            return scene == .common ? [.delete] : []
+#else
+            return []
+#endif
+        }
         if game.isSymbianHomeMenu {
             var options: [Self] = [.rename,
                                    .cover,
@@ -1354,12 +1412,12 @@ enum GameOption: Int, CaseIterable {
             return [.cover, .editLink, .delete]
         }
         
-        if game.gameType.externalType || game.isExternalPS2 {
+        if game.gameType.externalType || game.isExternalPS2 || game.isExternalWiiU {
             return [.rename, .cover, .delete]
         }
         
         if game.isNDSHomeMenuGame {
-            return [.delete]
+            return scene == .gaming ? [.swapScreen, .volume, .screenShot, .quit] : [.delete]
         }
         
         if game.gameType == .unknown {
@@ -1381,9 +1439,23 @@ enum GameOption: Int, CaseIterable {
             allOptions.remove(.switchCore)
         }
         
+#if os(iOS) && !targetEnvironment(simulator)
+        if WalkerStore.code(game) == nil { allOptions.remove(.pokewalker) }
+        if game.gameType != ._3ds || game.isAzaharArticBase || game.isArticBaseHomeMenu {
+            allOptions.remove(.playCoins)
+        }
+#else
+        allOptions.subtract([.pokewalker, .playCoins])
+#endif
+        allOptions.remove(.vmuManagement)
         if game.gameType != .dos || game.isDOSHomeMenuGame {
             allOptions.remove(.genHomeMenu)
         }
+#if os(iOS)
+        if game.gameType == .dc, scene == .common, !PlayViewController.isGaming {
+            allOptions.formUnion([.vmuManagement, .genHomeMenu])
+        }
+#endif
         
         if game.isDOSHomeMenuGame {
             allOptions.subtract([.stateList, .shareRom])
@@ -1453,7 +1525,7 @@ enum GameOption: Int, CaseIterable {
             allOptions.subtract([.ndsSystemType, .ndsGbaSlot, .ndsMicrophone])
         }
         
-        if game.gameType != .md || (game.gameType == .md && game.defaultCore != 0) {
+        if !game.isClownMDEmuCore {
             allOptions.remove(.clownMDTvStandard)
         }
         
@@ -1485,8 +1557,14 @@ enum GameOption: Int, CaseIterable {
             allOptions.remove(.swapScreen)
         }
 
-        if (game.gameType != .ds && game.gameType != ._3ds) {
+#if os(tvOS)
+        let supportsSecondaryScreen = game.supportAirPlayLayout || game.isMeloCafeCore
+#else
+        let supportsSecondaryScreen = game.supportAirPlayLayout
+#endif
+        if !supportsSecondaryScreen {
             allOptions.remove(.dualScreenPosition)
+            allOptions.remove(.tvLayout)
         }
         
         if !game.supportResolution {
@@ -1497,8 +1575,9 @@ enum GameOption: Int, CaseIterable {
             allOptions.remove(.consoleHome)
         }
         
-        if !game.supportAmiibo {
-            allOptions.remove(.amiibo)
+        let family = game.figureFamily
+        if family.map({ $0 != .amiibo || scene == .gaming }) != true {
+            allOptions.remove(.figures)
         }
         
         if !game.supportSimBlowing {
@@ -1515,7 +1594,6 @@ enum GameOption: Int, CaseIterable {
         
         if !game.supportAirPlayLayout {
             allOptions.remove(.airPlayLayout)
-            allOptions.remove(.tvLayout)
         }
         
         if !game.supportScreenScaling {
@@ -1584,13 +1662,20 @@ enum GameOption: Int, CaseIterable {
             allOptions.remove(.skinButtonBinding)
         }
         
+        if game.isMeloCafeCore {
+            allOptions.subtract([.reload, .slowMotion])
+        }
+
         if game.gameType == .psv {
             if scene == .gaming {
                 allOptions.subtract([.cheatCode, .coreSettings])
             }
+            if PlayViewController.isPlaying(game) {
+                allOptions.remove(.psvSimulatePSNSignIn)
+            }
             allOptions.subtract([.shareRom, .reload])
         } else {
-            allOptions.remove(.psvEnableRearTouch)
+            allOptions.subtract([.psvEnableRearTouch, .psvSimulatePSNSignIn])
             allOptions.subtract([.psvUpdate, .psvPatch, .psvMod, .psvTrophy])
         }
         
@@ -1711,6 +1796,9 @@ enum GameOption: Int, CaseIterable {
     
     static func defaultShortcutOptions(for game: Game?) -> [Self] {
         guard let game else { return [.quit, .reload, .volume, .screenShot] }
+        if game.isMeloCafeCore {
+            return [.quit, .swapScreen, .volume, .screenShot]
+        }
         let availableOptions = Set(GameOption.availableOptions(game: game, scene: .gaming))
         var result: [GameOption] = [.quit, .reload]
         if availableOptions.contains(.saveState) {
@@ -1733,7 +1821,7 @@ enum GameOption: Int, CaseIterable {
     /// Sort-screen source. tvOS-only options stay out of the iOS list; their raw values still exist for synced order.
     static var sortableCases: [GameOption] {
 #if os(tvOS)
-        allCases
+        allCases.filter { $0 != .vmuManagement && $0 != .pokewalker && $0 != .playCoins }
 #else
         allCases.filter { $0 != .tvHideSkin && $0 != .tvScaling && $0 != .tvLayout }
 #endif
@@ -1741,7 +1829,7 @@ enum GameOption: Int, CaseIterable {
     
     static var sortableDefaultGroupAndSort: [[GameOption]] {
 #if os(tvOS)
-        defaultGroupAndSort
+        defaultGroupAndSort.map { $0.filter { $0 != .vmuManagement && $0 != .pokewalker && $0 != .playCoins } }
 #else
         defaultGroupAndSort.compactMap { group in
             let filtered = group.filter { $0 != .tvHideSkin && $0 != .tvScaling && $0 != .tvLayout }

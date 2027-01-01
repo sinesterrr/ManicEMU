@@ -110,6 +110,9 @@ class Game: Object, ObjectUpdatable {
     static let DsHomeMenuPrimaryKey = "Home Menu"
     static let DsiHomeMenuPrimaryKey = "Home Menu (DSi)"
     static let DOSHomeMenuPrimaryKey = "Home Menu (DOSBox)"
+    static let vmuHomeID = "Home Menu (VMU)"
+    var isVMUHome: Bool { gameType == .dc && id == Game.vmuHomeID }
+
     static let SymbianHomePrimary = "Home Menu (Symbian)"
     /// Marker used by shortcut games that launch via a third-party URL scheme.
     static let urlGameFileExtension = "url"
@@ -135,7 +138,9 @@ class Game: Object, ObjectUpdatable {
     
     /// ROM file exists locally. URL games have no ROM file but still count as present.
     var isRomExtsts: Bool {
-        if isUrlGame || isAzaharArticBase || gameType == .symbian || gameType == .psv {
+        if gameType == .psv { return PSVTitle(game: self)?.isPresent == true }
+        if isFolderROM { return folderROM?.isPresent == true }
+        if isVMUHome || isUrlGame || isAzaharArticBase || gameType == .symbian || isExternalWiiU {
             return true
         }
         return FileManager.default.fileExists(atPath: romUrl.path)
@@ -176,6 +181,7 @@ class Game: Object, ObjectUpdatable {
     
     // ROM file path
     var romUrl: URL {
+        if let folderROM { return folderROM.root }
         if isMultiFileGame {
             return URL(fileURLWithPath: R.Path.Data.appendingPathComponent(fileName.deletingPathExtension).appendingPathComponent(fileName))
         }
@@ -238,6 +244,8 @@ class Game: Object, ObjectUpdatable {
     }
     //游戏自带存档路径
     var gameSaveUrl: URL {
+        if let title = PSVTitle(game: self) { return PSVTitle.directory(title.save) }
+        if let folderROM, let save = folderROM.saveURL { return save }
         if gameType == ._3ds {
 #if !SIMULATOR
             //存档 sdmc/Nintendo 3DS/000...0/000...0/title/[game-TID-high]/[game-TID-low]/data/00000001/
@@ -270,6 +278,9 @@ class Game: Object, ObjectUpdatable {
             return URL(fileURLWithPath: R.Path.PicoDrive.appendingPathComponent("\(name).srm"))
         } else if isClownMDEmuCore {
             return URL(fileURLWithPath: R.Path.ClownMDEmu.appendingPathComponent("\(name).srm"))
+        } else if isBlastEmCore && gameType != .mcd {
+            // Libretro stores cartridge SRAM under the core name. CD backup RAM is separate.
+            return URL(fileURLWithPath: R.Path.BlastEm.appendingPathComponent("\(name).srm"))
         } else if isGearSystemCore {
             return URL(fileURLWithPath: R.Path.Gearsystem.appendingPathComponent("\(name).srm"))
         } else if gameType == .n64 {
@@ -380,14 +391,16 @@ class Game: Object, ObjectUpdatable {
         return id
     }
     
+    var coverTranslationV2: String? {
+        guard let item = getExtra(key: "coverTranslationV2") as? [String: String],
+              item["source"] == displayName,
+              item["platform"] == effectiveGameType.coverTranslationPlatform else { return nil }
+        return item["name"]
+    }
+
+    /// Keep previously saved titles available for offline MobyGames lookups.
     var translatedName: String? {
-        if let extras,
-           let extraInfos = try? extras.jsonObject() as? [String: Any],
-           let name = extraInfos["translatedName"] as? String {
-            return name
-        } else {
-            return nil
-        }
+        coverTranslationV2 ?? getExtraString(key: "translatedName")
     }
     
     func setExtras(_ extras: [AnyHashable: Any]) {
@@ -396,6 +409,23 @@ class Game: Object, ObjectUpdatable {
         }
     }
     
+    /// Only optical media need the system card selected by Beetle PCE.
+    var pceDiscBIOS: String? {
+        guard gameType == .pce, ["chd", "cue", "ccd", "toc", "m3u"].contains(fileExtension.lowercased()) else { return nil }
+        let name = EmulationCore.BeetlePCE.name
+        let path = R.Path.Libretro.appendingPathComponent("config/\(name)/\(name).opt")
+        let options = try? String(contentsOfFile: path, encoding: .utf8)
+        let line = options?.split(separator: "\n").first { $0.hasPrefix("pce_cdbios ") }
+        switch line?.split(separator: "\"").dropFirst().first {
+        case "System Card 1": return "syscard1.pce"
+        case "System Card 2": return "syscard2.pce"
+        case "System Card 2 US": return "syscard2u.pce"
+        case "System Card 3 US": return "syscard3u.pce"
+        case "Games Express": return "gexpress.pce"
+        default: return "syscard3.pce"
+        }
+    }
+
     func isBIOSMissing(required: Bool = true) -> Bool {
 #if SIMULATOR
         return false
@@ -404,8 +434,15 @@ class Game: Object, ObjectUpdatable {
             // Only the system firmware blocks launch. Font packages stay optional.
             return !PSVEmulatorBridge.firmwareInstalled
         }
+        if isMeloCafeCore {
+            // Only disc images go through MeloCafe's WUD reader.
+            return ["wud", "wux", "iso"].contains(fileExtension.lowercased()) &&
+                WiiU.importedFile(named: WiiU.discKeysFileName) == nil
+        }
         let requireBIOS: [BIOSItem]
-        if gameType == .mcd {
+        if let card = pceDiscBIOS {
+            requireBIOS = R.BIOS.PCEBios.filter { $0.fileName == card }
+        } else if gameType == .mcd {
             if defaultCore == 2 {
                 // ClownMDEmu does not need BIOS.
                 return false
@@ -443,6 +480,7 @@ class Game: Object, ObjectUpdatable {
                 continue
             } else if fileManager.fileExists(atPath: biosInDoc) {
                 try? FileManager.safeCopyItem(at: URL(fileURLWithPath: biosInDoc), to: URL(fileURLWithPath: biosInLib))
+                if gameType == .pce, !fileManager.fileExists(atPath: biosInLib) { return true }
                 continue
             } else {
                 return true
@@ -675,11 +713,7 @@ class Game: Object, ObjectUpdatable {
                 return Bundle.main.path(forResource: "pokedaisy.gba.libretro", ofType: "framework", inDirectory: "Frameworks")
             }
         } else if gameType == .dc || isSegaArcade {
-            if LibretroCore.jitAvailable(), jit {
-                return Bundle.main.path(forResource: "flycast.libretro", ofType: "framework", inDirectory: "Frameworks")
-            } else {
-                return Bundle.main.path(forResource: "flycast-jitless.libretro", ofType: "framework", inDirectory: "Frameworks")
-            }
+            return Bundle.main.path(forResource: "flycast.libretro", ofType: "framework", inDirectory: "Frameworks")
         } else if gameType == .ds {
             if defaultCore == 0 {
                 return Bundle.main.path(forResource: "melondsds.libretro", ofType: "framework", inDirectory: "Frameworks")
@@ -839,7 +873,7 @@ class Game: Object, ObjectUpdatable {
     }
     
     var supportRetroAchievements: Bool {
-        if gameType == ._3ds || gameType == .doom || gameType == .a5200 || gameType == .dos || gameType == .symbian || gameType == .psv {
+        if gameType == ._3ds || gameType == .doom || gameType == .a5200 || gameType == .dos || gameType == .symbian || gameType == .psv || gameType == .wiiu {
             return false
         }
         if gameType == .arcade, defaultCore == 0 {
@@ -854,7 +888,6 @@ class Game: Object, ObjectUpdatable {
         if isRuffleCore {
             return false
         }
-        // External PS2 launches ARMSX2, which does not use this achievement path.
         if isExternalPS2 {
             return false
         }
@@ -868,6 +901,7 @@ class Game: Object, ObjectUpdatable {
     }
     
     var supportSwapDisc: Bool {
+        if isPCSX2Core { return isPS2Playlist }
         if fileExtension.lowercased() == "m3u" || fileExtension.lowercased() == "pbp" {
             return true
         } else if gameType == .dos, let diskCount = diskInfo?.diskCount, diskCount > 0 {
@@ -924,20 +958,28 @@ class Game: Object, ObjectUpdatable {
     
     var enableAchievements: Bool {
         get {
-            getExtraBool(key: ExtraKey.enableAchievements.rawValue) ?? Settings.defalut.getExtraBool(key: ExtraKey.globalAchievements.rawValue) ?? false
+            if LocalAchievements.shared.supports(self) {
+                return getExtraBool(key: ExtraKey.localAchievementsEnabled.rawValue) ?? true
+            }
+            return getExtraBool(key: ExtraKey.enableAchievements.rawValue) ?? Settings.defalut.getExtraBool(key: ExtraKey.globalAchievements.rawValue) ?? false
         }
         set {
-            updateExtra(key: ExtraKey.enableAchievements.rawValue, value: newValue)
+            let key: ExtraKey = LocalAchievements.shared.supports(self) ? .localAchievementsEnabled : .enableAchievements
+            updateExtra(key: key.rawValue, value: newValue)
         }
         
     }
     
     var enableHarcore: Bool {
         get {
-            enableAchievements ? (getExtraBool(key: ExtraKey.achievementsHardcore.rawValue) ?? Settings.defalut.getExtraBool(key: ExtraKey.globalHardcore.rawValue) ?? false) : false
+            if LocalAchievements.shared.supports(self) {
+                return enableAchievements && (getExtraBool(key: ExtraKey.localHardcore.rawValue) ?? false)
+            }
+            return enableAchievements ? (getExtraBool(key: ExtraKey.achievementsHardcore.rawValue) ?? Settings.defalut.getExtraBool(key: ExtraKey.globalHardcore.rawValue) ?? false) : false
         }
         set {
-            updateExtra(key: ExtraKey.achievementsHardcore.rawValue, value: newValue)
+            let key: ExtraKey = LocalAchievements.shared.supports(self) ? .localHardcore : .achievementsHardcore
+            updateExtra(key: key.rawValue, value: newValue)
         }
     }
     
@@ -1022,7 +1064,7 @@ class Game: Object, ObjectUpdatable {
     }
     
     var isLibretroType: Bool {
-        if isCitra3DS || isJGenesisCore || isJ2MECore || isRuffleCore || isPCSX2Core || isPSVCore {
+        if isCitra3DS || isJGenesisCore || isJ2MECore || isRuffleCore || isPCSX2Core || isPSVCore || gameType == .wiiu {
             return false
         }
         return true
@@ -1057,6 +1099,35 @@ class Game: Object, ObjectUpdatable {
         return gameType == .flash
     }
     
+    var isARMSX2Core: Bool {
+#if (os(iOS) || os(tvOS)) && !SIMULATOR
+        return gameType == .ps2 && defaultCore == 1 && !isExternalPS2
+#else
+        return false
+#endif
+    }
+
+    // A synced ARMSX2 selection falls back to PCSX2 on platforms without the framework.
+    var activeCoreIndex: Int {
+        gameType == .ps2 ? (isARMSX2Core ? 1 : 0) : defaultCore
+    }
+
+    var ps2DataDirectory: String {
+        isARMSX2Core ? R.Path.ARMSX2 : R.Path.PCSX2
+    }
+
+    // States saved before PS2 core selection was added belong to PCSX2.
+    func matchesPS2Core(_ state: GameSaveState) -> Bool {
+        gameType != .ps2 || (state.getExtraInt(key: ExtraKey.saveStateCore.rawValue) ?? 0) == activeCoreIndex
+    }
+
+    func latestSaveState(manualOnly: Bool) -> GameSaveState? {
+        return gameSaveStates.last { state in
+            !state.isDeleted && (!isCitra3DS || state.stateData != nil) &&
+                (!manualOnly || state.type == .manualSaveState) && matchesPS2Core(state)
+        }
+    }
+
     var isPCSX2Core: Bool {
         return gameType == .ps2
     }
@@ -1064,9 +1135,32 @@ class Game: Object, ObjectUpdatable {
     var isExternalPS2: Bool {
         isPCSX2Core && (getExtraBool(key: ExtraKey.isExternalPS2.rawValue) ?? false)
     }
+
+    var isPS2Playlist: Bool {
+        isPCSX2Core && !isExternalPS2 && fileExtension.lowercased() == "m3u"
+    }
     
+    var isExternalWiiU: Bool {
+        guard gameType == .wiiu, !isFolderROM else { return false }
+        let external = getExtraBool(key: ExtraKey.isExternalWiiU.rawValue)
+        if external == false { return false }
+        // Older migrations marked local ROM hashes as external too. Preserve explicit Cafe title IDs.
+        let isTitleID: Bool = ((UInt64(id) ?? 0) >> 48) == 0x0005
+        if external == true && isTitleID { return true }
+        return (external ?? isTitleID) && !FileManager.default.fileExists(atPath: romUrl.path)
+    }
+
+    var isMeloCafeCore: Bool {
+        gameType == .wiiu && !isExternalWiiU
+    }
+
     var isPSVCore: Bool {
         return gameType == .psv
+    }
+
+    var psvSimulatePSNSignIn: Bool {
+        get { getExtraBool(key: ExtraKey.psvSimulatePSNSignIn.rawValue) ?? false }
+        set { updateExtra(key: ExtraKey.psvSimulatePSNSignIn.rawValue, value: newValue) }
     }
     
     /// Installed Vita title. Direct imports use this as the primary key; zip imports store it beside the original id.
@@ -1088,30 +1182,27 @@ class Game: Object, ObjectUpdatable {
         return gameType == .a2600 || gameType == .a5200 || gameType == .a7800 || gameType == .jaguar || gameType == .lynx
     }
     
-    func processNDSGameSave(runInBackground: Bool = true) {
-        guard gameType == .ds, isSaveExtsts else { return }
-        //处理DS的存档
-        let coreIndex = defaultCore
-        let saveUrl = gameSaveUrl
-        
-        func processSave() {
-            //melonDS的srm存档和Desmume的dsv存档不互通，这里需要先进行转换
-            if coreIndex == 0, NDSSaveConverter.checkSaveType(fileURL: saveUrl) == .dsv {
-                NDSSaveConverter.dsvToSav(saveUrl: saveUrl)
-            } else if coreIndex == 1, NDSSaveConverter.checkSaveType(fileURL: saveUrl) == .sav {
-                NDSSaveConverter.savToDsv(saveUrl: saveUrl)
+    /// Normalize the imported DS save before any observer or cloud sync sees it.
+    func installSave(from url: URL, replace: Bool) throws {
+        // Never replace an entire native save directory with a single imported save file.
+        if isFolderROM { throw CocoaError(.fileWriteNoPermission) }
+        if gameType == .ds {
+            if !replace && isSaveExtsts { throw CocoaError(.fileWriteFileExists) }
+            try NDSSaveConverter.write(from: url, to: gameSaveUrl, coreIndex: defaultCore)
+#if os(iOS) && !targetEnvironment(simulator)
+            let key = id
+            DispatchQueue.main.async {
+                if let game = Database.realm.object(ofType: Game.self, forPrimaryKey: key), !game.isDeleted {
+                    WalkerStore.shared.saveChanged(game)
+                }
             }
-        }
-        
-        if runInBackground {
-            DispatchQueue.global().async {
-                processSave()
-            }
+#endif
         } else {
-            processSave()
+            try FileManager.safeCopyItem(at: url, to: gameSaveUrl, shouldReplace: replace)
         }
+        SyncManager.upload(localFilePath: gameSaveUrl.path)
     }
-    
+
     var screenScaling: GameOption.ScreenScaling {
         if let scalingInt = getExtraInt(key: ExtraKey.screenScaling.rawValue),
            let scaling = GameOption.ScreenScaling(rawValue: scalingInt) {
@@ -1191,7 +1282,10 @@ class Game: Object, ObjectUpdatable {
         return nil
     }
     
-    var diskInfo: LibretroDisk? { LibretroCore.sharedInstance().getDiskInfo() }
+    var diskInfo: LibretroDisk? {
+        if isPCSX2Core { return PS2EmulatorBridge.shared.playlist(for: self)?.diskInfo }
+        return LibretroCore.sharedInstance().getDiskInfo()
+    }
     
     func deleteDosFiles() {
         var fileUrls = [URL]()
@@ -1312,16 +1406,22 @@ class Game: Object, ObjectUpdatable {
     func changeDefaultCore(coreIndex: Int) {
         if defaultCore != coreIndex {
             let oldSaveUrl = gameSaveUrl
+            if gameType == .ds && isSaveExtsts {
+                do {
+                    try NDSSaveConverter.write(from: oldSaveUrl, to: oldSaveUrl, coreIndex: coreIndex)
+                } catch {
+                    UIView.makeToast(message: error.localizedDescription)
+                    return
+                }
+            }
             Game.change { realm in
                 defaultCore = coreIndex
             }
-            //SS J2me的存档不切换
+            // Only move saves if switching cores changes their location.
             let newSaveUrl = gameSaveUrl
-            if gameType != .ss, gameType != .j2me, gameType != .flash, FileManager.default.fileExists(atPath: oldSaveUrl.path) {
+            if gameType != .ss, gameType != .j2me, gameType != .flash, oldSaveUrl != newSaveUrl, FileManager.default.fileExists(atPath: oldSaveUrl.path) {
                 try? FileManager.safeMoveItem(at: oldSaveUrl, to: newSaveUrl)
             }
-            //处理DS的存档
-            processNDSGameSave()
             Log.debug("[Game] using \(gameType.supportCores[coreIndex])(\(coreIndex)) core for \(gameType.localizedShortName)")
         }
     }
@@ -1331,6 +1431,7 @@ class Game: Object, ObjectUpdatable {
             gameType == .pm ||
             isJGenesisCore ||
             gameType.externalType ||
+            gameType == .wiiu ||
             isExternalPS2 ||
             isUrlGame ||
             isAtari ||
@@ -1398,6 +1499,8 @@ class Game: Object, ObjectUpdatable {
             gameType == .dos ||
             gameType == .symbian ||
             isDolphinCore ||
+            isARMSX2Core ||
+            isMeloCafeCore ||
             gameType == .psv {
             return true
         }
@@ -1405,7 +1508,7 @@ class Game: Object, ObjectUpdatable {
     }
     
     var supportCoreSettings: Bool {
-        return isLibretroType || isJ2MECore || isCitra3DS || isPCSX2Core || isPSVCore
+        return isLibretroType || isJ2MECore || isCitra3DS || isPCSX2Core || isPSVCore || isMeloCafeCore
     }
     
     func getCoverImage(completion: ((UIImage?) -> Void)? = nil) {
@@ -1433,6 +1536,7 @@ class Game: Object, ObjectUpdatable {
     var supportFastForward: Bool {
         if (gameType == .j2me && defaultCore != 0) ||
             gameType == .symbian ||
+            gameType == .wiiu ||
             gameType == .psv {
             return false
         }
@@ -1449,6 +1553,7 @@ class Game: Object, ObjectUpdatable {
             gameType.externalType ||
             isUrlGame ||
             gameType == .symbian ||
+            gameType == .wiiu ||
             gameType == .ps2 ||
             gameType == .psv {
             return false
@@ -1464,7 +1569,7 @@ class Game: Object, ObjectUpdatable {
     }
     
     var supportSwapScreen: Bool {
-        if gameType == ._3ds || gameType == .ds {
+        if isMeloCafeCore || gameType == ._3ds || gameType == .ds {
             return true
         }
         return false
@@ -1502,13 +1607,6 @@ class Game: Object, ObjectUpdatable {
         return false
     }
     
-    var supportAmiibo: Bool {
-        if gameType == ._3ds {
-            return true
-        }
-        return false
-    }
-    
     var supportSimBlowing: Bool {
         if gameType == ._3ds || (gameType == .ds && !isPokeDaisyCore) {
             return true
@@ -1541,6 +1639,7 @@ class Game: Object, ObjectUpdatable {
             (gameType == ._32x && defaultCore != 0) ||
             gameType == .flash ||
             isPCSX2Core ||
+            isMeloCafeCore ||
             isPSVCore {
             return false
         }
@@ -1558,20 +1657,15 @@ class Game: Object, ObjectUpdatable {
     }
     
     var supportSaveState: Bool {
-        if gameType == .jaguar || gameType == .j2me || gameType == .flash || gameType == .symbian || gameType == .psv {
+        if gameType == .jaguar || gameType == .j2me || gameType == .flash || gameType == .symbian || gameType == .psv || gameType == .wiiu {
             return false
         }
         return true
     }
     
     var supportSave: Bool {
-        // PCSX2 keeps saves on shared memory cards, not in a per-game save file.
-        // PSV saves live in ux0 and use their own import and export path.
-        if isDOSHomeMenuGame ||
-            gameType == .sg1000 {
-            return false
-        }
-        return true
+        // Cores with shared save directories show management instructions in GameOption.
+        return !isDOSHomeMenuGame && gameType != .sg1000
     }
     
     
@@ -1805,6 +1899,9 @@ class Game: Object, ObjectUpdatable {
     func handleTapAction(forceQuick: Bool = false,
                          saveState: GameSaveState? = nil,
                          in scene: UIWindowScene?) {
+#if os(iOS)
+        if isVMUHome { VMUManagementView.presentList(); return }
+#endif
         if isNDSHomeMenuGame {
             let biosCompletion = gameType.isNDSBiosComplete()
             if (id == Game.DsHomeMenuPrimaryKey && !biosCompletion.isDSComplete) ||
@@ -1835,10 +1932,11 @@ class Game: Object, ObjectUpdatable {
         gameType == .ngc || gameType == .wii
     }
 
-    /// RC_CONSOLE_GAMECUBE (16) / RC_CONSOLE_WII (19) for Dolphin only; 0 keeps default hashing.
+    /// rcheevos console IDs disambiguate disc formats. Zero keeps default identification.
     var retroAchievementsConsoleId: UInt {
         if gameType == .ngc { return 16 }
         if gameType == .wii { return 19 }
+        if gameType == .ps2 { return 21 }
         return 0
     }
     
@@ -1874,6 +1972,16 @@ class Game: Object, ObjectUpdatable {
         isNaomiGame || isAtomiswaveGame || isSegaSPGame
     }
     
+    var pokeDaisySkinIdentifier: String? {
+        guard isPokeDaisyCore else { return nil }
+        switch gameType {
+        case .gb: return R.Strings.PokeDaisyGBSkinIdentifier
+        case .gbc: return R.Strings.PokeDaisyGBCSkinIdentifier
+        case .gba: return R.Strings.PokeDaisyGBASkinIdentifier
+        default: return nil
+        }
+    }
+
     var isPokeDaisyCore: Bool {
         if ((gameType == .gb || gameType == .gbc) && defaultCore == 4) ||
             (gameType == .gba && defaultCore == 3) ||

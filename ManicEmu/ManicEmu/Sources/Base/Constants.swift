@@ -94,7 +94,6 @@ extension _R {
                 case .jaguar: return 0.724
                 case .lynx: return 1.118
                 case .xbox360: return 0.7062
-                case .j2me: return 0.75
                 case .dos, .win95, .win98: return 0.8
                 case .chm: return 0.7908
                 case .xbox: return 0.714
@@ -108,6 +107,7 @@ extension _R {
                 case .flash: return 1.375
                 case .wiiu: return 0.714
                 case .psv: return 0.7818
+                case .symbian: return 1.25
                 default: return 1.0
                 }
             case .style2:
@@ -569,8 +569,10 @@ extension _R {
         static let PCSX2DefaultConfig = Resource.appendingPathComponent("pcsx2.ini")
         static let AzaharConfig = Libretro.appendingPathComponent("config/Azahar/Azahar.opt")
         static let AzaharDefaultConfig = Resource.appendingPathComponent("Azahar.opt")
-        /// PCSX2 data root: memory cards, save states, caches and settings.
+        /// Separate memory cards, caches and settings for each native PS2 core.
+        static let ARMSX2 = Document.appendingPathComponent(EmulationCore.ARMSX2.name)
         static let PCSX2 = Document.appendingPathComponent(EmulationCore.PCSX2.name)
+        static let MeloCafe = Document.appendingPathComponent(EmulationCore.MeloCafe.name)
         /// Vita3K data root. The emulated memory card lives in `<Vita3K>/vita`.
         static let Vita3K = Document.appendingPathComponent(EmulationCore.Vita3K.name)
         #if os(tvOS)
@@ -588,6 +590,7 @@ extension _R {
         static let PicoDrive = Document.appendingPathComponent(EmulationCore.PicoDrive.name)
         static let Gearsystem = Document.appendingPathComponent(EmulationCore.Gearsystem.name)
         static let ClownMDEmu = Document.appendingPathComponent(EmulationCore.ClownMDEmu.name)
+        static let BlastEm = Document.appendingPathComponent(EmulationCore.BlastEm.name)
         static let Yabause = Document.appendingPathComponent(EmulationCore.Yabause.name)
         static let BeetleSaturn = Document.appendingPathComponent(EmulationCore.BeetleSaturn.name)
         static let Mupen64PlushNext = Document.appendingPathComponent(EmulationCore.Mupen64PlushNext.name)
@@ -1306,10 +1309,10 @@ extension _R {
         static let ManicEMU = "https://manicemu.site/"
 #endif
         static let ManicHome = URL(string: ManicEMU)!
-        static let CoverTranslate = URL(string: "https://cover.manicemu.site/v1/cover-translate")!
+        static let CoverTranslate = URL(string: "https://cover.manicemu.site/v2/cover-translate")!
         static let CoverMatch = URL(string: "https://cover.manicemu.site/v1/cover-match")!
         static let CoverBoxart = URL(string: "https://cover.manicemu.site/v1/boxart")!
-        static let AppReview = URL(string: "itms-apps://itunes.apple.com/app/id6743335790?action=write-review")!
+        static let AppReview = URL(string: "https://apps.apple.com/app/id6743335790?action=write-review")!
         static let AppStoreUrl = URL(string: "https://apps.apple.com/app/id6743335790")!
         static let TermsOfUse = URL(string: ManicEMU + "terms-of-use")!
         static let PrivacyPolicy = URL(string: ManicEMU + "privacy-policy")!
@@ -1391,6 +1394,9 @@ extension _R {
         static let GLSLShaders = URL(string: "https://buildbot.libretro.com/assets/frontend/shaders_glsl.zip")!
         static let SlangShaders = URL(string: "https://buildbot.libretro.com/assets/frontend/shaders_slang.zip")!
         static let PlayCasePromo = URL(string: "https://playcase.gg/playmanic")!
+        static let MeloCafeWebsite = URL(string: "https://melo.cafe/")!
+        static let ARMSX2Website = URL(string: "https://armsx2.net/")!
+        static let PokeDaisyWebsite = URL(string: "https://pokedaisy.com/")!
         static let FetchMeloNXGames = URL(string: "\(R.Strings.MeloNXScheme)://gameInfo?scheme=manicemu")!
         static func MeloNXGameLaunch(gameId: String) -> URL { URL(string: "\(R.Strings.MeloNXScheme)://game?id=\(gameId)")! }
         static let FetchXeniOSGames = URL(string: "\(R.Strings.XeniOSScheme)://gameInfo?scheme=manicemu")!
@@ -1424,11 +1430,14 @@ extension _R {
         static func GamehackingSearch(gameType: GameType, gameName: String) -> URL? {
             guard let searchSystem = gameType.gamehackingSystem else { return nil }
             
-            guard gameName.isEnglishLanguage() else {
-                return Gamehacking.appendingPathComponent("system/\(searchSystem)")
-            }
-            
-            return Gamehacking.appendingPathComponent("system/\(searchSystem)/\(gameName)")
+            let directory = Gamehacking.appendingPathComponent("system/\(searchSystem)")
+            // The site indexes titles separately from region, revision and dump tags.
+            let title = gameName.components(separatedBy: " (").first?
+                .components(separatedBy: " [").first?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard !title.isEmpty, title.isEnglishLanguage(), !title.contains("/"),
+                  title != ".", title != ".." else { return directory }
+            return directory.appendingPathComponent(title)
         }
         
         static let SymbianSkinUrl = URL(fileURLWithPath: R.Path.Resource.appendingPathComponent("Symbian.manicskin"))
@@ -1479,14 +1488,24 @@ extension _R {
             BIOSItem(fileName: "scph5502.bin", imported: false, desc: "PS1 EU BIOS - Required for EU games", required: false)
         ]
         
+        static let WiiUFiles = [
+            BIOSItem(fileName: WiiU.discKeysFileName, imported: false, desc: R.string.localizable.cafeDiscKeys(), required: false),
+            BIOSItem(fileName: "otp.bin", imported: false, desc: R.string.localizable.cafeConsoleFiles(), required: false),
+            BIOSItem(fileName: "seeprom.bin", imported: false, desc: R.string.localizable.cafeConsoleFiles(), required: false)
+        ]
+
         /// Any PS2 BIOS dump is stored under this fixed name; PCSX2 detects the region itself.
         static let PS2Bios = [
             BIOSItem(fileName: "ps2_bios.bin", imported: false, desc: R.string.localizable.ps2BiosDesc(), required: true)
         ]
         
-        static let DCBios = [
-            BIOSItem(fileName: "dc_boot.bin", imported: false, desc: "Required for Dreamcast", required: false)
-        ]
+        static let DCBios: [BIOSItem] = {
+            var items = [BIOSItem(fileName: "dc_boot.bin", imported: false, desc: "Required for Dreamcast", required: false)]
+#if os(iOS) && (SIDE_LOAD_WATCH || !SIDE_LOAD)
+            items.append(BIOSItem(fileName: VMUImage.firmwareName, imported: false, desc: R.string.localizable.vmuFirmware(), required: false))
+#endif
+            return items
+        }()
         
         static let GBBios = [
             BIOSItem(fileName: "gb_bios.bin", imported: false, desc: "Game Boy BIOS", required: false)
@@ -1629,6 +1648,8 @@ extension _R {
             BIOSItem(fileName: "syscard3.pce", imported: false, desc: "Super CD-ROM2 System V3.xx", required: false),
             BIOSItem(fileName: "syscard2.pce", imported: false, desc: "CD-ROM System V2.xx", required: false),
             BIOSItem(fileName: "syscard1.pce", imported: false, desc: "CD-ROM System V1.xx", required: false),
+            BIOSItem(fileName: "syscard3u.pce", imported: false, desc: "System Card 3 US", required: false),
+            BIOSItem(fileName: "syscard2u.pce", imported: false, desc: "System Card 2 US", required: false),
             BIOSItem(fileName: "gexpress.pce", imported: false, desc: "Game Express CD Card", required: false)
         ]
         

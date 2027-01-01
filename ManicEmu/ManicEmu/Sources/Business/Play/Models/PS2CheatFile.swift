@@ -2,7 +2,7 @@
 //  PS2CheatFile.swift
 //  ManicEmu
 //
-//  Writes enabled PNACH groups into Documents/PCSX2/cheats and toggles EnableCheats.
+//  Writes enabled PNACH groups into the selected core’s cheats folder and toggles EnableCheats.
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -52,6 +52,23 @@ enum PS2CheatFile {
         return groups
     }
 
+    static func gameCRC(_ game: Game) -> UInt32 {
+#if !SIMULATOR
+        return PS2EmulatorBridge.backend(armsx2: game.isARMSX2Core).gameCRC(for: game)
+#else
+        return 0
+#endif
+    }
+
+    // PCSX2 uses CRC.pnach and SERIAL_CRC.pnach. Custom names carry no identity.
+    static func matches(_ url: URL, crc: UInt32) -> Bool {
+        let stem = url.deletingPathExtension().lastPathComponent
+        let suffix = stem.split(separator: "_").last ?? ""
+        guard suffix.count == 8, suffix.allSatisfy({ $0.isHexDigit }),
+              let expected = UInt32(suffix, radix: 16) else { return true }
+        return crc != 0 && expected == crc
+    }
+
     /// Rewrites `<CRC>.pnach` from enabled cheats and updates the core's cheat switch.
     static func sync(game: Game) {
         guard game.fileExtension.lowercased() != "elf" else { return }
@@ -60,8 +77,8 @@ enum PS2CheatFile {
         let names = Array(enabled.map(\.name))
         let body = enabled.map(\.code).joined(separator: "\n")
 #if !SIMULATOR
-        let core = PCSX2Core.shared
-        let crc = core.gameCRC(forPath: game.romUrl.path)
+        let core = PS2EmulatorBridge.backend(armsx2: game.isARMSX2Core)
+        let crc = core.gameCRC(for: game)
         // A zero CRC while a VM is running means this is not the booted game, or the ELF is not loaded yet.
         if core.isRunning && crc == 0 {
             return
@@ -70,7 +87,7 @@ enum PS2CheatFile {
         let crc: UInt32 = 0
 #endif
         if crc != 0 {
-            let directory = URL(fileURLWithPath: R.Path.PCSX2).appendingPathComponent("cheats")
+            let directory = URL(fileURLWithPath: game.ps2DataDirectory).appendingPathComponent("cheats")
             let fileURL = directory.appendingPathComponent(String(format: "%08X.pnach", crc))
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

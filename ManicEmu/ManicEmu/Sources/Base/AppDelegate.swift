@@ -85,6 +85,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Before the first catalog image: intrinsic point size follows sizeScale.
         TVAssetImageScaler.install()
         #endif
+#if MANIC_DEBUG_BRIDGE && (!SIDE_LOAD || MANIC_CHECKLIST) && !targetEnvironment(simulator)
+        ManicDebugBridge.shared.start()
+#endif
         // Rewrite Libretro cover hosts for every Kingfisher download, including saved URLs.
         OnlineCoverManager.installCoverProxy()
         // Logging
@@ -123,6 +126,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         
         // In-app purchase setup
         PurchaseManager.setup()
+#if os(iOS)
+        VMUCards.observeLibrary()
+#endif
 
 #if os(iOS) && (SIDE_LOAD_WATCH || !SIDE_LOAD)
         WatchSyncService.shared.activate()
@@ -131,7 +137,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Membership changes
         NotificationCenter.default.addObserver(forName: R.NotificationName.MembershipChange, object: nil, queue: .main) { _ in
             // Non-members may only play as player one on external controllers
-            ExternalGameControllerManager.shared.forceSetPlayerIndex = PurchaseManager.isMember ? 0 : nil
+            ExternalGameControllerManager.shared.forceSetPlayerIndex = PurchaseManager.isMember ? nil : 0
         }
 #if !SIDE_LOAD
         // Silent pushes drive CloudKit sync

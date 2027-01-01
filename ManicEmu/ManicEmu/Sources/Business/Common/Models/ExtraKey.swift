@@ -15,9 +15,12 @@ enum ExtraKey: String {
     case deadZone
     case psxRenderer
     case achievementsUser
+    case localAchievementsEnabled
+    case localHardcore
     case enableAchievements
     case achievementsHardcore
     case saveStateCore
+    case ps2DiscName
     case rumble
     case forcePhoneRumble
     case gameSortType
@@ -116,6 +119,9 @@ enum ExtraKey: String {
     case rommServiceId
     /// Play-time milliseconds already pushed to RomM; only the local delta is sent next time.
     case rommPlayDurationPushed
+#if SIDE_LOAD
+    case rommAutoSync
+#endif
     /// `GameOption.DualScreenSize` raw value. Missing means medium.
     case dualScreenSize
     /// `GameOption.DualScreenCorner` raw value. Missing means bottom right.
@@ -127,10 +133,18 @@ enum ExtraKey: String {
     /// tvOS only. `GameOption.AirPlayLayout` raw value for NDS and 3DS when `tvHideSkin` is on. Missing means embedded bottom right.
     case tvLayout
     case playOnWatch
+    case hideVMUHome
     //Used to mark whether a PS2 game was imported from ARMSX2
     case isExternalPS2
+    case isExternalWiiU
+    case folderROM
     /// Title ID of an installed PS Vita app.
     case psvTitleID
+    case psvInstallation
     /// When true, touches on the PSV game picture go to the rear touchpad.
     case psvEnableRearTouch
+    case psvSimulatePSNSignIn
+    case figureSlots
+    /// TV Controller platform and skin IDs by platform and orientation.
+    case tvControllerSkins
 }

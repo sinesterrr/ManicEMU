@@ -11,8 +11,8 @@ import Foundation
 import PCSX2
 #endif
 
-/// PS2 advanced settings. Defaults come from the bundled pcsx2.ini, then platform Preference, then the game.
-enum PS2CoreSettings {
+/// Native cores share the platform and game preference format.
+enum NativeCoreSettings {
     struct Choice {
         let value: String
         let title: String
@@ -38,8 +38,63 @@ enum PS2CoreSettings {
         let options: [Option]
     }
 
+    static func gameConfigs(gameId: String, defaultCore: Int) -> [String: String] {
+        Prefference.defalut.getPrefference(kind: .coreOptions,
+                                           storeKey: .coreOptionsKey(gameId: gameId, defaultCore: defaultCore))?.coreOptionsValue ?? [:]
+    }
+
+    static func typeConfigs(gameType: GameType, defaultCore: Int) -> [String: String] {
+        Prefference.defalut.getPrefference(kind: .coreOptions,
+                                           storeKey: .coreOptionsKey(gameType: gameType, defaultCore: defaultCore))?.coreOptionsValue ?? [:]
+    }
+
+    static func storeGameConfigs(_ configs: [String: String], gameId: String, defaultCore: Int) {
+        let storeKey = Prefference.StoreKey.coreOptionsKey(gameId: gameId, defaultCore: defaultCore)
+        if configs.isEmpty {
+            Prefference.defalut.deletePrefference(kind: .coreOptions, storeKey: storeKey)
+        } else if let jsonString = configs.jsonString() {
+            Prefference.defalut.storePrefference(kind: .coreOptions, storeKey: storeKey, storeValue: jsonString)
+        }
+    }
+
+    static func storeTypeConfigs(_ configs: [String: String], gameType: GameType, defaultCore: Int) {
+        let storeKey = Prefference.StoreKey.coreOptionsKey(gameType: gameType, defaultCore: defaultCore)
+        if configs.isEmpty {
+            Prefference.defalut.deletePrefference(kind: .coreOptions, storeKey: storeKey)
+        } else if let jsonString = configs.jsonString() {
+            Prefference.defalut.storePrefference(kind: .coreOptions, storeKey: storeKey, storeValue: jsonString)
+        }
+    }
+
+    static func deleteGameConfigs(gameId: String, defaultCore: Int) {
+        Prefference.defalut.deletePrefference(kind: .coreOptions,
+                                              storeKey: .coreOptionsKey(gameId: gameId, defaultCore: defaultCore))
+    }
+
+    static func deleteTypeConfigs(gameType: GameType, defaultCore: Int) {
+        Prefference.defalut.deletePrefference(kind: .coreOptions,
+                                              storeKey: .coreOptionsKey(gameType: gameType, defaultCore: defaultCore))
+    }
+
+    static func decodeConfigs(_ json: String?) -> [String: String] {
+        guard let json,
+              let data = json.data(using: .utf8),
+              let dict = try? JSONSerialization.jsonObject(with: data) as? [String: String] else {
+            return [:]
+        }
+        return dict
+    }
+}
+
+/// PS2 advanced settings. Defaults come from the bundled pcsx2.ini, then platform Preference, then the game.
+enum PS2CoreSettings {
+    typealias Choice = NativeCoreSettings.Choice
+    typealias Option = NativeCoreSettings.Option
+    typealias Group = NativeCoreSettings.Group
+
     static let groups: [Group] = [
         Group(title: Ps2GroupGraphics, info: "", options: [
+            flag("EmuCore/GS", "OsdShowSpeed", R.string.localizable.ps2Performance(), R.string.localizable.ps2PerformanceDetail(), false),
             pick("EmuCore/GS", "Renderer", Ps2OptRendererTitle, Ps2OptRendererDetail, "17", [
                 .init(value: "17", title: Ps2ChoiceMetal),
                 .init(value: "13", title: Ps2ChoiceSoftware)
@@ -223,99 +278,82 @@ enum PS2CoreSettings {
         ])
     ]
 
-    static var options: [Option] {
-        groups.flatMap(\.options)
+    static let armsx2Groups: [Group] = groups.map { group in
+        var options = group.options.filter { !["EECyclePercent", "EnableEEOpt", "EnableVUExactPipeline"].contains($0.key) }
+        if let renderer = options.firstIndex(where: { $0.key == "Renderer" }) {
+            options.insert(contentsOf: [
+                pick("EmuCore/GS", "Upscaler", R.string.localizable.armsUpscaler(), R.string.localizable.armsUpscalerDetail(), "0", [
+                    .init(value: "0", title: Ps2ChoiceOff),
+                    .init(value: "1", title: "MetalFX Spatial")
+                ]),
+                pick("EmuCore/GS", "TextureUpscale", R.string.localizable.armsTextureScale(), R.string.localizable.armsTextureScaleDetail(), "0", [
+                    .init(value: "0", title: Ps2ChoiceOff),
+                    .init(value: "1", title: "RAISR 2×"),
+                    .init(value: "2", title: "RAISR 4×")
+                ]),
+                flag("EmuCore/GS", "LoadTextureReplacements", R.string.localizable.armsTexturePacks(), R.string.localizable.armsTexturePacksDetail(), false)
+            ], at: renderer + 1)
+        }
+        if group.title == Ps2GroupSpeedhacks {
+            options += [
+                flag("EmuCore/CPU/Recompiler", "EnableFastInterp", Ps2OptFastInterpreterTitle, Ps2OptFastInterpreterDetail, true),
+                flag("EmuCore/Speedhacks", "DynamicEECycleRate", R.string.localizable.armsDynamicEE(), R.string.localizable.armsDynamicEEDetail(), false),
+                flag("EmuCore/Speedhacks", "iopThread", R.string.localizable.armsIOPThread(), R.string.localizable.armsIOPThreadDetail(), false)
+            ]
+        }
+        return Group(title: group.title, info: group.info, options: options)
     }
 
     private static let fileDefaults: [String: String] = parseDefaults()
 
-    static func value(storeKey: String, gameConfigs: [String: String], typeConfigs: [String: String]) -> String {
-        if let gameValue = gameConfigs[storeKey] {
-            return gameValue
-        }
-        if let typeValue = typeConfigs[storeKey] {
-            return typeValue
-        }
-        if let fileValue = fileDefaults[storeKey] {
-            return fileValue
-        }
-        return options.first(where: { $0.storeKey == storeKey })?.fallback ?? ""
+    static func value(option: Option, gameConfigs: [String: String], typeConfigs: [String: String]) -> String {
+        let key = option.storeKey
+        return gameConfigs[key] ?? typeConfigs[key] ?? fileDefaults[key] ?? option.fallback
     }
 
-    static func merged(gameConfigs: [String: String], typeConfigs: [String: String]) -> [String: String] {
+    static func merged(armsx2: Bool, gameConfigs: [String: String], typeConfigs: [String: String]) -> [String: String] {
         var result: [String: String] = [:]
-        for option in options {
-            result[option.storeKey] = value(storeKey: option.storeKey, gameConfigs: gameConfigs, typeConfigs: typeConfigs)
+        for group in armsx2 ? armsx2Groups : groups {
+            for option in group.options {
+                result[option.storeKey] = value(option: option, gameConfigs: gameConfigs, typeConfigs: typeConfigs)
+            }
         }
         return result
     }
 
-    static func gameConfigs(gameId: String, defaultCore: Int) -> [String: String] {
-        Prefference.defalut.getPrefference(kind: .coreOptions,
-                                           storeKey: .coreOptionsKey(gameId: gameId, defaultCore: defaultCore))?.coreOptionsValue ?? [:]
-    }
-
-    static func typeConfigs(gameType: GameType, defaultCore: Int) -> [String: String] {
-        Prefference.defalut.getPrefference(kind: .coreOptions,
-                                           storeKey: .coreOptionsKey(gameType: gameType, defaultCore: defaultCore))?.coreOptionsValue ?? [:]
-    }
-
-    static func storeGameConfigs(_ configs: [String: String], gameId: String, defaultCore: Int) {
-        let storeKey = Prefference.StoreKey.coreOptionsKey(gameId: gameId, defaultCore: defaultCore)
-        if configs.isEmpty {
-            Prefference.defalut.deletePrefference(kind: .coreOptions, storeKey: storeKey)
-        } else if let jsonString = configs.jsonString() {
-            Prefference.defalut.storePrefference(kind: .coreOptions, storeKey: storeKey, storeValue: jsonString)
-        }
-    }
-
-    static func storeTypeConfigs(_ configs: [String: String], gameType: GameType, defaultCore: Int) {
-        let storeKey = Prefference.StoreKey.coreOptionsKey(gameType: gameType, defaultCore: defaultCore)
-        if configs.isEmpty {
-            Prefference.defalut.deletePrefference(kind: .coreOptions, storeKey: storeKey)
-        } else if let jsonString = configs.jsonString() {
-            Prefference.defalut.storePrefference(kind: .coreOptions, storeKey: storeKey, storeValue: jsonString)
-        }
-    }
-
-    static func deleteGameConfigs(gameId: String, defaultCore: Int) {
-        Prefference.defalut.deletePrefference(kind: .coreOptions,
-                                              storeKey: .coreOptionsKey(gameId: gameId, defaultCore: defaultCore))
-    }
-
-    static func deleteTypeConfigs(gameType: GameType, defaultCore: Int) {
-        Prefference.defalut.deletePrefference(kind: .coreOptions,
-                                              storeKey: .coreOptionsKey(gameType: gameType, defaultCore: defaultCore))
-    }
-
-    static func decodeConfigs(_ json: String?) -> [String: String] {
-        guard let json,
-              let data = json.data(using: .utf8),
-              let dict = try? JSONSerialization.jsonObject(with: data) as? [String: String] else {
-            return [:]
-        }
-        return dict
-    }
-
     /// Pushes the merged settings, the resolution multiplier, and the cheat file before the VM starts.
     static func applyBeforeStart(game: Game) {
-        let gameConfigs = gameConfigs(gameId: game.id, defaultCore: game.defaultCore)
-        let typeConfigs = typeConfigs(gameType: game.gameType, defaultCore: game.defaultCore)
-        apply(merged(gameConfigs: gameConfigs, typeConfigs: typeConfigs))
+        let gameConfigs = NativeCoreSettings.gameConfigs(gameId: game.id, defaultCore: game.activeCoreIndex)
+        let typeConfigs = NativeCoreSettings.typeConfigs(gameType: game.gameType, defaultCore: game.activeCoreIndex)
+        apply(merged(armsx2: game.isARMSX2Core, gameConfigs: gameConfigs, typeConfigs: typeConfigs), armsx2: game.isARMSX2Core)
         applyResolution(game.resolution)
         PS2CheatFile.sync(game: game)
     }
 
-    static func apply(_ values: [String: String]) {
+    static func apply(_ values: [String: String], armsx2: Bool) {
 #if !SIMULATOR
-        PCSX2Core.shared.setSettingValues(values)
+        var settings = values
+        if armsx2 {
+            // Keep the saved switches compatible with PCSX2. ARMSX2 uses Auto (0), On (1) and Off (2).
+            for (key, choice) in [("vuThread", "VU1ThreadChoice"), ("iopThread", "IOPThreadChoice")] {
+                if let enabled = settings.removeValue(forKey: "EmuCore/Speedhacks|\(key)") {
+                    settings["EmuCore/Speedhacks|\(choice)"] = enabled == "true" ? "1" : "2"
+                }
+            }
+        }
+        if let show = values["EmuCore/GS|OsdShowSpeed"] {
+            settings["EmuCore/GS|OsdShowVPS"] = show
+            settings["EmuCore/GS|OsdShowCPU"] = show
+            settings["EmuCore/GS|OsdPerformancePos"] = show == "true" ? "3" : "0"
+        }
+        PS2EmulatorBridge.backend(armsx2: armsx2).setSettingValues(settings)
 #endif
     }
 
     static func applyResolution(_ resolution: GameOption.Resolution) {
 #if !SIMULATOR
         let scale = multiplier(for: resolution)
-        let core = PCSX2Core.shared
+        let core = PS2EmulatorBridge.shared.core
         core.upscaleMultiplier = scale
         core.setSettingValue("\(scale)", section: "EmuCore/GS", key: "upscale_multiplier")
 #endif

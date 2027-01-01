@@ -11,14 +11,19 @@ import UIKit
 struct WatchRootView: View {
     @ObservedObject private var library = WatchLibrary.shared
     @State private var playingID: String?
+    @State private var showVMU = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        // Navigation starts before the emulator publishes its playing ID.
+        let inGame = playingID != nil || showVMU || library.showWalker || !library.playingGameId.isEmpty
+        let showingMirror = library.showMirror && library.mirrorTitle != nil && !inGame
         NavigationStack {
             Group {
-                if library.games.isEmpty {
+                if library.displayGames.isEmpty {
                     WatchDefaultPage()
                 } else {
-                    WatchHomePage(playingID: $playingID)
+                    WatchHomePage(playingID: $playingID, showVMU: $showVMU)
                 }
             }
             .navigationDestination(item: $playingID) { id in
@@ -26,6 +31,43 @@ struct WatchRootView: View {
             }
         }
         .tint(WatchTint.color(library.accentHex))
+        .allowsHitTesting(!showVMU && !library.showWalker)
+        .accessibilityHidden(showVMU || library.showWalker)
+        .overlay {
+            if library.showWalker { WatchWalkerView().id(library.walkerSelection) }
+            else if showVMU { WatchVMUView { showVMU = false } }
+        }
+        .allowsHitTesting(!showingMirror)
+        .accessibilityHidden(showingMirror)
+        .overlay {
+            if showingMirror { WatchVMUMirror() }
+        }
+        .onChange(of: library.showMirror && inGame) { _, blocked in
+            if blocked { library.showMirror = false }
+        }
+        .onChange(of: showingMirror) { _, visible in
+            WatchSyncClient.shared.setViewingMirror(visible)
+        }
+        .onOpenURL { url in
+            guard playingID == nil, !showVMU, library.playingGameId.isEmpty, url.scheme == "manicemu" else { return }
+            if url.host == "library" {
+                library.showWalker = false
+                library.showMirror = false
+                return
+            }
+            guard url.host == "walker",
+                  let id = UUID(uuidString: url.lastPathComponent), library.walkers.contains(where: { $0.id == id }) else { return }
+            library.walkerSelection = id
+            library.showWalker = true
+        }
+        .onChange(of: library.games) { _, _ in WatchActivityPublisher.publish() }
+        .onChange(of: library.playingGameId) { _, _ in WatchActivityPublisher.updatePlaying() }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            WatchActivityPublisher.updatePlaying(active: phase == .active)
+            if phase == .active { WalkerStore.shared.wake() }
+            else { WalkerStore.shared.flushSnapshots() }
+            WatchSyncClient.shared.setDisplayActive(phase == .active)
+        }
         .overlay(alignment: .top) {
             GeometryReader { proxy in
                 let top = max(proxy.safeAreaInsets.top, 32) + 6
@@ -160,10 +202,14 @@ struct WatchDefaultPage: View {
 struct WatchHomePage: View {
     @ObservedObject private var library = WatchLibrary.shared
     @Binding var playingID: String?
+    @Binding var showVMU: Bool
     @State private var showFilter = false
     /// Stays on through the filter fade, so the carousel is enabled only after the list is gone.
     @State private var coverScrollLocked = false
     /// New carousel after the list leaves. A scroll view that was disabled does not take the crown back.
+#if MANIC_DEBUG_BRIDGE && (!SIDE_LOAD || MANIC_CHECKLIST) && !targetEnvironment(simulator)
+    @State private var debugScrollID: String?
+#endif
     @State private var coverEpoch = 0
     /// Card kept on screen while the new carousel scrolls to it. Not a scroll-position binding.
     @State private var coverRestoreID: String?
@@ -245,6 +291,9 @@ struct WatchHomePage: View {
         .onChange(of: coverTaskID, initial: true) { _, _ in
             coverArt = loadCoverArt()
         }
+#if MANIC_DEBUG_BRIDGE && (!SIDE_LOAD || MANIC_CHECKLIST) && !targetEnvironment(simulator)
+        .manicDebugPage(1) { debugHome() }
+#endif
     }
 
     private var coverTaskID: String {
@@ -334,6 +383,13 @@ struct WatchHomePage: View {
                     restingCovers(games, scale: scale, side: side, gap: gap, inset: inset, width: width)
                 }
             }
+#if MANIC_DEBUG_BRIDGE && (!SIDE_LOAD || MANIC_CHECKLIST) && !targetEnvironment(simulator)
+            .onChange(of: debugScrollID) { _, target in
+                guard let target else { return }
+                proxy.scrollTo(target, anchor: .center)
+                debugScrollID = nil
+            }
+#endif
             .onChange(of: coverEpoch) { _, epoch in
                 guard epoch > 0, let id = coverRestoreID else { return }
                 DispatchQueue.main.async {
@@ -369,8 +425,9 @@ struct WatchHomePage: View {
     private func coverCard(_ game: WatchStoredGame, scale: CGFloat, side: CGFloat) -> some View {
         let art = coverArt[game.id] ?? WatchCoverArt(image: nil, aspect: 1)
         let size = cardSize(aspect: art.aspect, scale: scale)
-        let ready = FileManager.default.fileExists(atPath: library.romURL(for: game).path)
-        return WatchCoverCard(image: art.image, size: size, showsDownload: !ready)
+        let ready = game.id == WatchLibrary.walkerID || game.record.system == "dc" || FileManager.default.fileExists(atPath: library.romURL(for: game).path)
+        return WatchCoverCard(image: art.image, size: size, showsDownload: !ready,
+                              walker: game.id == WatchLibrary.walkerID, vmuLive: game.record.system == "dc" ? game.id == WatchLibrary.mirrorID : nil)
             .frame(width: side, height: side)
     }
 
@@ -405,8 +462,15 @@ struct WatchHomePage: View {
             .accessibilityHidden(true)
     }
 
+    private func open(_ game: WatchStoredGame) {
+        if game.id == WatchLibrary.walkerID { library.walkerSelection = nil; library.showWalker = true }
+        else if game.id == WatchLibrary.mirrorID { library.showMirror = true }
+        else if game.id == WatchLibrary.vmuID { showVMU = true }
+        else { playingID = game.id }
+    }
+
     private func infoRow(game: WatchStoredGame, games: [WatchStoredGame], weights: [String: CGFloat], scale: CGFloat) -> some View {
-        let ready = FileManager.default.fileExists(atPath: library.romURL(for: game).path)
+        let ready = game.id == WatchLibrary.walkerID || game.record.system == "dc" || FileManager.default.fileExists(atPath: library.romURL(for: game).path)
         return HStack(alignment: .center, spacing: 8 * scale) {
             ZStack(alignment: .leading) {
                 ForEach(games) { item in
@@ -415,7 +479,7 @@ struct WatchHomePage: View {
                             .font(.system(size: 14, weight: .medium))
                             .foregroundStyle(.white)
                             .lineLimit(1)
-                        Text(WatchPlayedText.line(for: item.lastPlayed))
+                        Text(item.id == WatchLibrary.mirrorID ? String(localized: "WatchVMULive", defaultValue: "Live VMU display") : WatchPlayedText.line(for: item.lastPlayed))
                             .font(.system(size: 12))
                             .foregroundStyle(.white.opacity(0.5))
                             .lineLimit(1)
@@ -425,7 +489,7 @@ struct WatchHomePage: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             WatchCircleButton(systemName: "play.fill") {
-                playingID = game.id
+                open(game)
             }
             .disabled(!ready)
             .accessibilityLabel(game.record.title)
@@ -502,6 +566,7 @@ struct WatchHomePage: View {
 
     private func loadCoverArt() -> [String: WatchCoverArt] {
         let pairs = library.visibleGames.map { game -> (String, WatchCoverArt) in
+            if game.record.system == "dc" || game.id == WatchLibrary.walkerID { return (game.id, WatchCoverArt(image: nil, aspect: 1)) }
             let url = library.coverURL(for: game.id)
             if let data = try? Data(contentsOf: url),
                let image = UIImage(data: data),
@@ -524,13 +589,19 @@ private struct WatchCoverCard: View {
     let image: UIImage?
     let size: CGSize
     let showsDownload: Bool
+    let walker: Bool
+    let vmuLive: Bool?
 
     private var cornerRadius: CGFloat { size.height * 10 / 57 }
 
     var body: some View {
         ZStack {
             Color(red: 27 / 255, green: 27 / 255, blue: 32 / 255)
-            if let image {
+            if walker {
+                WalkerCover()
+            } else if let vmuLive {
+                VMUCover(live: vmuLive)
+            } else if let image {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
@@ -613,12 +684,12 @@ struct WatchFilterPage: View {
     var body: some View {
         // Settings gets the crown haptic from List. A ScrollView on watchOS scrolls the crown without that haptic.
         List {
-            listedRow(title: String(localized: "WatchAllGames"), system: nil, selected: allSelected) {
+            WatchRadioRow(title: String(localized: "WatchAllGames"), system: nil, selected: allSelected) {
                 library.setExcluded([])
                 onDismiss()
             }
             ForEach(library.systemsInLibrary, id: \.self) { system in
-                listedRow(title: WatchSyncSystems.displayName(for: system), system: system, selected: selectedSystem == system) {
+                WatchRadioRow(title: WatchSyncSystems.displayName(for: system), system: system, selected: selectedSystem == system) {
                     let excluded = Set(library.systemsInLibrary).subtracting([system])
                     library.setExcluded(excluded)
                     onDismiss()
@@ -640,12 +711,6 @@ struct WatchFilterPage: View {
         }
         .background(.ultraThinMaterial)
         .ignoresSafeArea()
-    }
-
-    private func listedRow(title: String, system: String?, selected: Bool, action: @escaping () -> Void) -> some View {
-        filterRow(title: title, system: system, selected: selected, action: action)
-            .listRowInsets(EdgeInsets(top: 5, leading: 6, bottom: 5, trailing: 6))
-            .listRowBackground(Color.clear)
     }
 
     private func filterHeader(scale: CGFloat) -> some View {
@@ -676,8 +741,16 @@ struct WatchFilterPage: View {
         guard !allSelected, visible.count == 1 else { return nil }
         return visible[0]
     }
+}
 
-    private func filterRow(title: String, system: String?, selected: Bool, action: @escaping () -> Void) -> some View {
+struct WatchRadioRow: View {
+    @ObservedObject private var library = WatchLibrary.shared
+    let title: String
+    var system: String? = nil
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
         let accent = WatchTint.color(library.accentHex)
         return Button(action: action) {
             HStack(spacing: 8) {
@@ -688,6 +761,8 @@ struct WatchFilterPage: View {
             }
         }
         .buttonStyle(WatchFilterRowButtonStyle())
+        .listRowInsets(EdgeInsets(top: 5, leading: 6, bottom: 5, trailing: 6))
+        .listRowBackground(Color.clear)
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : AccessibilityTraits())
     }
@@ -744,6 +819,7 @@ private struct WatchFilterRowPlate<Label: View>: View {
 /// Symbol-only system button. The plate matches the play symbol so a wider symbol does not grow the circle.
 struct WatchCircleButton: View {
     var systemName: String
+    var symbolColor: Color = .primary
     var action: () -> Void
 
     var body: some View {
@@ -764,13 +840,13 @@ struct WatchCircleButton: View {
     private var symbol: some View {
         if systemName == "play.fill" {
             Image(systemName: "play.fill")
-                .foregroundStyle(.primary)
+                .foregroundStyle(symbolColor)
                 .scaledToFit()
         } else {
             Image(systemName: systemName)
                 .resizable()
                 .scaledToFit()
-                .foregroundStyle(.primary)
+                .foregroundStyle(symbolColor)
         }
     }
 }
@@ -799,6 +875,7 @@ struct WatchRadioMark: View {
 enum WatchBrandImage {
     static func name(for system: String) -> String? {
         switch system {
+        case "dc": return "dc_group_brand"
         case "gb": return "gb_group_brand"
         case "gbc": return "gbc_group_brand"
         case "gba": return "gba_group_brand"
@@ -855,3 +932,74 @@ enum WatchTint {
                      blue: Double(value & 0xff) / 255)
     }
 }
+
+#if MANIC_DEBUG_BRIDGE && (!SIDE_LOAD || MANIC_CHECKLIST) && !targetEnvironment(simulator)
+private extension WatchHomePage {
+    func debugHome() -> ManicDebugUI.Screen {
+        if showVMU { return ManicDebugUI.Screen("vmu") }
+        if showFilter {
+            let page = ManicDebugUI.Screen("filter")
+            page.key = { key in
+                guard key == "b" else { return false }
+                showFilter = false
+                return true
+            }
+            page.controls.append(.init("filter.all", String(localized: "WatchAllGames"), "choice",
+                                       value: String(library.excludedSystems.isEmpty), actions: ["tap", "select"]) { _ in
+                library.setExcluded([])
+                showFilter = false
+                return true
+            })
+            for system in library.systemsInLibrary {
+                let excluded = Set(library.systemsInLibrary).subtracting([system])
+                page.controls.append(.init("filter." + system, WatchSyncSystems.displayName(for: system), "choice",
+                                           value: String(!excluded.isEmpty && library.excludedSystems == excluded),
+                                           actions: ["tap", "select"]) { _ in
+                    library.setExcluded(excluded)
+                    showFilter = false
+                    return true
+                })
+            }
+            return page
+        }
+        let page = ManicDebugUI.Screen("library")
+        page.ready = playingID == nil && !coverScrollLocked && coverRestoreID == nil
+        page.key = { key in
+            let games = library.visibleGames
+            guard let index = games.firstIndex(where: { $0.id == stableCoverID }) else { return false }
+            if key == "a" {
+                let game = games[index]
+                guard game.id == WatchLibrary.walkerID || game.record.system == "dc" ||
+                        FileManager.default.fileExists(atPath: library.romURL(for: game).path) else { return false }
+                open(game)
+                return true
+            }
+            guard key == "left" || key == "right" else { return false }
+            let next = index + (key == "right" ? 1 : -1)
+            guard games.indices.contains(next) else { return false }
+            debugScrollID = games[next].id
+            return true
+        }
+        page.controls.append(.init("library.filter", String(localized: "WatchFilter"), "button", value: scopeTitle) { _ in
+            showFilter = true
+            return true
+        })
+        for game in library.visibleGames {
+            let available = game.id == WatchLibrary.walkerID || game.record.system == "dc" ||
+                FileManager.default.fileExists(atPath: library.romURL(for: game).path)
+            page.controls.append(.init("game." + game.id, game.record.title, "game",
+                                       visible: game.id == stableCoverID, enabled: available,
+                                       focused: game.id == stableCoverID, actions: ["tap", "focus", "scroll"]) { step in
+                if step.action != "tap" {
+                    debugScrollID = game.id
+                    return true
+                }
+                guard available else { return false }
+                open(game)
+                return true
+            })
+        }
+        return page
+    }
+}
+#endif

@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSMotionUsageDescription</key>
+	<string>Manic EMU uses your steps to earn Pokéwalker Watts and 3DS Play Coins.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -502,6 +504,18 @@
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
+			<string>Wii U Game</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.aoshuang.game.wiiu</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
 			<string>Manic EMU Controller Skin</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
@@ -694,6 +708,7 @@
 	<array>
 		<string>_manicemu._tcp</string>
 		<string>_manicemutv._tcp</string>
+		<string>_manicpad._tcp</string>
 		<string>_ra_netplay._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
@@ -1801,6 +1816,33 @@
 					<string>cso</string>
 					<string>zso</string>
 					<string>gz</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Wii U Game</string>
+			<key>UTTypeIconFiles</key>
+			<array>
+				<string>file_icon.png</string>
+			</array>
+			<key>UTTypeIdentifier</key>
+			<string>public.aoshuang.game.wiiu</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>wua</string>
+					<string>wud</string>
+					<string>wux</string>
+					<string>wuhb</string>
+					<string>rpx</string>
+					<string>elf</string>
+					<string>iso</string>
 				</array>
 			</dict>
 		</dict>

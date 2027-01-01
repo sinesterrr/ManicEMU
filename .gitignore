@@ -118,3 +118,6 @@ Scripts/
 
 #vscode
 .vscode
+
+# Local device regression cases, fixtures and run reports
+/CheckList/

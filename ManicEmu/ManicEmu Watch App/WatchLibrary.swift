@@ -52,13 +52,50 @@ final class WatchLibrary: ObservableObject {
         reloadGames()
     }
 
+    static let walkerID = "pokewalker-library"
+    @Published var walkerSelection: UUID?
+    @Published var showWalker = false
+    var walkers: [WalkerUnit] {
+        WalkerStore.shared.units.filter { $0.record.watch || $0.record.phase == .sending }
+            .sorted { $0.record.lastUsed > $1.record.lastUsed }
+    }
+
+    static let vmuID = "vmu-library"
+    static let mirrorID = "vmu-display"
+    @Published var mirrorTitle: String?
+    @Published var showMirror = false
+
+    var cards: [WatchStoredGame] {
+        games.filter { $0.record.system == "vmu" && !$0.record.saveHash.isEmpty &&
+            FileManager.default.fileExists(atPath: saveURL(for: $0).path) }
+            .sorted { $0.record.title < $1.record.title }
+    }
+
+    var displayGames: [WatchStoredGame] {
+        var result = games.filter { $0.record.system != "vmu" }
+        func entry(_ id: String, _ title: String, _ date: Date?) -> WatchStoredGame {
+            WatchStoredGame(record: WatchSyncGame(id: id, title: title, system: "dc", dominantHex: "#ED6336"),
+                            lastPlayed: date, volume: 1, fastForward: 1)
+        }
+        if let walker = walkers.first {
+            let entry = WatchSyncGame(id: Self.walkerID, title: "Pokéwalker", system: "walker", dominantHex: "#E83935")
+            result.append(WatchStoredGame(record: entry, lastPlayed: walker.record.lastUsed, volume: 1, fastForward: 1))
+        }
+        let installed = cards
+        if !installed.isEmpty {
+            result.append(entry(Self.vmuID, "Dreamcast VMU", installed.compactMap(\.lastPlayed).max()))
+        }
+        if let mirrorTitle { result.append(entry(Self.mirrorID, mirrorTitle, .distantFuture)) }
+        return result
+    }
+
     var visibleGames: [WatchStoredGame] {
-        games.filter { !excludedSystems.contains($0.record.system) }
+        displayGames.filter { !excludedSystems.contains($0.record.system) }
             .sorted { ($0.lastPlayed ?? .distantPast) > ($1.lastPlayed ?? .distantPast) }
     }
 
     var systemsInLibrary: [String] {
-        Array(Set(games.map(\.record.system))).sorted()
+        Array(Set(displayGames.map(\.record.system))).sorted()
     }
 
     func game(_ id: String) -> WatchStoredGame? {
@@ -252,6 +289,7 @@ final class WatchLibrary: ObservableObject {
         if !FileManager.default.fileExists(atPath: saveURL(for: stored).path) {
             stored.record.saveHash = ""
         }
+        if record.system == "vmu" { stored.record.biosHash = biosHash(for: "vmu") }
         write(stored)
         return stored
     }

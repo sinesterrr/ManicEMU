@@ -152,37 +152,38 @@ class GameOptionsView: BaseView {
     }
     
     private func getCell(option: GameOption) -> ASListPage.Cell {
+        let display = option.presentation(for: games.first)
         let accessory = option.accessory(for: games)
         let detail: String?
-        if case .chevron = accessory {
+        if case .chevron = accessory, option != .pokewalker {
             detail = nil
         } else {
             detail = option.detail
         }
         
         if let chevronValue = accessory.chevronValue {
-            return ASListPage.Cell.iconTitleDetailChevronCell(icon: option.icon,
-                                                              title: option.title,
+            return ASListPage.Cell.iconTitleDetailChevronCell(icon: display.icon,
+                                                              title: display.title,
                                                               titleColor: (option == .delete || option == .quit) ? R.Color.Red : R.Color.LabelPrimary,
                                                               detail: detail,
                                                               chevronTitle: chevronValue.string)
             
         } else if let switchValue = accessory.switchValue {
-            return ASListPage.Cell.iconTitleDetailSwitchCell(icon: option.icon,
-                                                             title: option.title,
+            return ASListPage.Cell.iconTitleDetailSwitchCell(icon: display.icon,
+                                                             title: display.title,
                                                              detail: detail,
                                                              state: switchValue,
                                                              enablePressEffect: false)
             
             
         } else if let imageValue = accessory.imageValue {
-            return ASListPage.Cell.iconTitleImageChevronCell(icon: option.icon,
-                                                             title: option.title,
+            return ASListPage.Cell.iconTitleImageChevronCell(icon: display.icon,
+                                                             title: display.title,
                                                              image: imageValue)
         }
         
-        return ASListPage.Cell.iconTitleDetailChevronCell(icon: option.icon,
-                                                          title: option.title,
+        return ASListPage.Cell.iconTitleDetailChevronCell(icon: display.icon,
+                                                          title: display.title,
                                                           detail: detail)
     }
     
@@ -194,7 +195,7 @@ class GameOptionsView: BaseView {
         let availableOptions = Set(GameOption.availableOptions(game: game, scene: .gaming))
         shortcuts = shortcuts.filter({ availableOptions.contains($0) })
         
-        let tools = shortcuts.map({ $0.icon })
+        let tools = shortcuts.map({ $0.presentation(for: games.first).icon })
         let navigation = ASListPage.Navigation.defaultNavigation(title: "MENU",
                                                                  tools: tools)
         return navigation
@@ -254,6 +255,10 @@ class GameOptionsView: BaseView {
                                  in: hostingWindowScene,
                                  accessoryChange: { [weak self] in
                 guard let self, !shouldHide else { return }
+                if option == .fastForward || option == .slowMotion {
+                    self.updateContents()
+                    return
+                }
                 self.listPageView.updateCellData(self.getCell(option: option), indexPath: indexPath)
             }, reloadAll: { [weak self] in
                 guard let self, !shouldHide else { return }
@@ -332,3 +337,14 @@ extension GameOptionsView: ShowableView {
         return R.Size.SheetWindowMaxSize.height
     }
 }
+
+#if MANIC_DEBUG_BRIDGE && (!SIDE_LOAD || MANIC_CHECKLIST) && !targetEnvironment(simulator)
+extension GameOptionsView {
+    func debugOptionID(_ page: ASListPageView, _ path: IndexPath) -> String? {
+        guard page === listPageView else { return nil }
+        let section = path.section - (page.sections.count - optionGroups.count)
+        guard optionGroups.indices.contains(section), optionGroups[section].indices.contains(path.item) else { return nil }
+        return "option." + String(describing: optionGroups[section][path.item])
+    }
+}
+#endif
